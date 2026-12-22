@@ -1089,7 +1089,15 @@ with st.sidebar:
     st.caption("All KPIs, charts & drill-down update live.")
 
     city_sel = st.selectbox("City", ["All"] + sorted(om["city_std"].unique().tolist()))
-    band_sel = st.selectbox("Hour band", ["All", "Night (00:00–04:00 IST)", "Day (04:00–24:00 IST)"])
+    band_sel = st.selectbox(
+        "Hour band",
+        [
+            "All",
+            "Night (00:00–04:00 IST)",
+            "Shoulder (22:00–06:00 IST)",
+            "Day (06:00–22:00 IST)",
+        ],
+    )
 
     period_opts = (
         ["Since launch (W9–W16)", "All 16 weeks (W1–W16)", "Pre-launch (W1–W8)"]
@@ -1117,14 +1125,16 @@ with st.sidebar:
         "Conservative (full refund)": "cm_fullref",
     }[margin_mode]
 
-# Apply filters
+# Apply filters (Hour-band predicate matches City x Band chart & drill-down exactly)
 df = om.copy()
 if city_sel != "All":
     df = df[df["city_std"] == city_sel]
 if band_sel.startswith("Night"):
-    df = df[df["is_night"]]
+    df = df[df["hour_band"] == "Night"]
+elif band_sel.startswith("Shoulder"):
+    df = df[df["hour_band"] == "Shoulder"]
 elif band_sel.startswith("Day"):
-    df = df[~df["is_night"]]
+    df = df[df["hour_band"] == "Day"]
 if period_sel == "Since launch (W9–W16)":
     df = df[df["since_launch"]]
 elif period_sel == "Pre-launch (W1–W8)":
@@ -1177,6 +1187,14 @@ with st.sidebar:
             width="stretch",
         )
     st.caption("Source: Zippto Night Owl v1.1 · DuckDB verified · 16 exact 7-day weeks (3 Aug – 22 Nov 2026 IST)")
+    st.markdown("---")
+    st.markdown("**Deliverables**")
+    st.markdown(
+        "• [GitHub Repository](https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl)  \n"
+        "• [Report PDF](https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/report/Zippto_Night_Owl_Report.pdf)  \n"
+        "• [Analysis Report (MD)](https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/report/analysis_report.md)  \n"
+        "• [Answer Table CSV](https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/data/answer_table.csv)"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1187,7 +1205,14 @@ st.markdown(
 <div class="hero">
   <h1>Nights lose <em>₹21.52</em> an order. Two cities do not have to.</h1>
   <p>Keep Bengaluru and Mumbai, pause Hyderabad and Gurugram, and end the fee waiver.
-     340,249 raw rows cleaned to 316,981 delivered orders, a ₹2.06M night-store bill, and a 42,000-user experiment whose +14.9% lift has already decayed to zero.</p>
+     340,249 raw rows cleaned to 316,981 delivered orders, a ₹2.06M night-store bill, and a 42,000-user experiment whose +14.85% lift has already decayed to zero.</p>
+  <p style="margin:-6px 0 12px 0;font-size:0.83rem;color:#DCEAF8;">
+    Deliverables:
+    <a href="https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl" target="_blank" style="color:#F0D39A;font-weight:600;text-decoration:underline;">GitHub Repo (public)</a> ·
+    <a href="https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/report/Zippto_Night_Owl_Report.pdf" target="_blank" style="color:#F0D39A;font-weight:600;text-decoration:underline;">Report PDF</a> ·
+    <a href="https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/report/analysis_report.md" target="_blank" style="color:#F0D39A;font-weight:600;text-decoration:underline;">Analysis Report (MD)</a> ·
+    <a href="https://github.com/Abdulrahmanzafrullabaig/zippto-night-owl/blob/main/data/answer_table.csv" target="_blank" style="color:#F0D39A;font-weight:600;text-decoration:underline;">12-Q Answer Table CSV</a>
+  </p>
   <div class="pill-row">
     <span class="pill">India AI Open · Round 2</span>
     <span class="pill">316,981 Delivered Orders</span>
@@ -1224,6 +1249,18 @@ if n_orders:
     repeat_rate = repeat_custs / repeat_total * 100
 else:
     repeat_custs, repeat_total, repeat_rate = 0, 0, 0.0
+
+band_scope_txt = (
+    "all bands"
+    if band_sel == "All"
+    else ("night band" if band_sel.startswith("Night") else ("shoulder band" if band_sel.startswith("Shoulder") else "day band"))
+)
+period_scope_txt = "since launch" if period_sel == "Since launch (W9–W16)" else period_sel.split(" (")[0].lower()
+repeat_sub_note = (
+    f"{repeat_custs:,} of {repeat_total:,} ({band_scope_txt}, {period_scope_txt}) · night repeat = 85.72% (Q8)"
+    if not (band_sel.startswith("Night") and period_sel == "Since launch (W9–W16)" and city_sel == "All" and grp_sel == "All" and promo_sel == "All")
+    else f"{repeat_custs:,} of {repeat_total:,} placed ≥2 night orders (Q8)"
+)
 
 cm_cls = "pos" if cm_po >= 0 else "neg"
 ot_cls = "pos" if ontime_pct >= 75 else "warn"
@@ -1264,7 +1301,7 @@ st.markdown(
   <div class="kpi-card pos">
     <div class="kpi-label">Repeat Customer Rate</div>
     <div class="kpi-val pos">{repeat_rate:.2f}%</div>
-    <div class="kpi-sub">{repeat_custs:,} of {repeat_total:,} placed ≥2 orders</div>
+    <div class="kpi-sub">{repeat_sub_note}</div>
   </div>
   <div class="kpi-card warn">
     <div class="kpi-label">Refund Rate (% GMV)</div>
@@ -1284,7 +1321,10 @@ filter_parts = []
 if city_sel != "All":
     filter_parts.append(city_sel)
 if band_sel != "All":
-    filter_parts.append("Night" if band_sel.startswith("Night") else "Day")
+    filter_parts.append(
+        "Night" if band_sel.startswith("Night")
+        else ("Shoulder" if band_sel.startswith("Shoulder") else "Day")
+    )
 if period_sel != "All 16 weeks (W1–W16)":
     filter_parts.append(period_sel.split(" (")[0])
 if grp_sel != "All":
@@ -1298,9 +1338,11 @@ df_no_period = om.copy()
 if city_sel != "All":
     df_no_period = df_no_period[df_no_period["city_std"] == city_sel]
 if band_sel.startswith("Night"):
-    df_no_period = df_no_period[df_no_period["is_night"]]
+    df_no_period = df_no_period[df_no_period["hour_band"] == "Night"]
+elif band_sel.startswith("Shoulder"):
+    df_no_period = df_no_period[df_no_period["hour_band"] == "Shoulder"]
 elif band_sel.startswith("Day"):
-    df_no_period = df_no_period[~df_no_period["is_night"]]
+    df_no_period = df_no_period[df_no_period["hour_band"] == "Day"]
 if grp_sel != "All":
     df_no_period = df_no_period[df_no_period["experiment_group"] == grp_sel]
 if promo_sel != "All":
@@ -1319,7 +1361,7 @@ if period_sel.startswith("Week "):
 
 # Post-launch night subset respecting City, Period (if >=W9), Group, Promo
 df_post_night_all_grp = df_post_exp[df_post_exp["is_night"]].copy()
-if band_sel.startswith("Day"):
+if band_sel.startswith("Day") or band_sel.startswith("Shoulder"):
     df_post_night_filtered = df_post_night_all_grp.iloc[0:0]
 else:
     df_post_night_filtered = df_post_night_all_grp.copy()
@@ -1395,7 +1437,8 @@ with tab_memo:
     • <b>Bengaluru:</b> 45.0/sn (+21% above breakeven) → <b>+₹107k / 8 wks</b><br>
     • <b>Mumbai:</b> 40.1/sn (+8% above breakeven) → <b>+₹41k / 8 wks</b><br>
     • <b>Gurugram:</b> 23.4/sn (37% short) → <b>-₹195k / 8 wks</b><br>
-    • <b>Hyderabad:</b> 22.6/sn (39% short) → <b>-₹195k / 8 wks</b>
+    • <b>Hyderabad:</b> 22.6/sn (39% short) → <b>-₹195k / 8 wks</b><br>
+    <span style="font-size:0.79rem;color:#486581;">Late-evening <b>Shoulder (22–24 IST)</b> stays strongly profitable across all 4 cities: <b>+₹89 to +₹91/order</b> (14,656 orders).</span>
   </div>
 </div>
 """,
@@ -1454,7 +1497,7 @@ with tab_memo:
                 y="orders",
                 color="hour_band",
                 barmode="stack",
-                color_discrete_map={"Night": C_NIGHT, "Day": C_DAY},
+                color_discrete_map={"Night": C_NIGHT, "Shoulder": C_WARN, "Day": C_DAY},
                 labels={"week_no": "Exact 7-Day Week (W1 = 3–9 Aug, W9 = 28 Sep–4 Oct)", "orders": "Delivered orders"},
             )
             # Highlight selected week / period visually!
@@ -1612,6 +1655,7 @@ with tab_econ:
 
     wf_n_df = df[df["is_night"]]
     wf_d_df = df[~df["is_night"]]
+    non_night_lbl = "Shoulder" if band_sel.startswith("Shoulder") else ("Day (06–22 IST)" if band_sel.startswith("Day") else "Day + Shoulder")
     # Shared dynamic Y-axis range across both waterfalls so zero-lines align perfectly
     wf_lo = -55.0
     wf_hi = 178.0
@@ -1630,16 +1674,16 @@ with tab_econ:
                 note="Updates live with all sidebar filters and Margin definition.",
             )
         else:
-            st.info("No Night orders match the current filter selection.")
+            st.info(f"No Night orders match the current filter (`Hour band = {band_sel}`).")
     with w2:
         if len(wf_d_df):
             render_chart(
-                make_waterfall(wf_d_df, f"Day Order Waterfall (n = {len(wf_d_df):,} · AOV {fmt_inr(wf_d_df['gmv'].mean(), 2)})", False, (wf_lo, wf_hi)),
+                make_waterfall(wf_d_df, f"{non_night_lbl} Waterfall (n = {len(wf_d_df):,} · AOV {fmt_inr(wf_d_df['gmv'].mean(), 2)})", False, (wf_lo, wf_hi)),
                 key="wf_day",
-                note="Updates live with all sidebar filters and Margin definition.",
+                note="Updates live with all sidebar filters (including Shoulder) and Margin definition.",
             )
         else:
-            st.info("No Day orders match the current filter selection.")
+            st.info(f"No Day/Shoulder orders match the current filter (`Hour band = {band_sel}`).")
 
     st.markdown(f"#### City × Hour Band Economics — *{active_filter_badge}*")
     if len(df):
@@ -1666,7 +1710,7 @@ with tab_econ:
                 y="CM_Selected",
                 color="hour_band",
                 barmode="group",
-                color_discrete_map={"Night": C_NIGHT, "Day": C_DAY},
+                color_discrete_map={"Night": C_NIGHT, "Shoulder": C_WARN, "Day": C_DAY},
                 labels={"city_std": "City", "CM_Selected": "CM / order (₹)"},
             )
             fig_cb.add_hline(y=0, line_color=C_NAVY, line_width=1.2)
@@ -2065,7 +2109,9 @@ with tab_dq:
 
     st.markdown("---")
     st.markdown("#### M3: The 12 Verified Business Questions & Exact DuckDB SQL")
-    st.dataframe(ans_df, width="stretch", hide_index=True)
+    ans_display_cols = [c for c in ["#", "Question", "Answer", "Query file"] if c in ans_df.columns]
+    st.dataframe(ans_df[ans_display_cols], width="stretch", hide_index=True)
+    st.caption("Exact SQL for every answer is included in the **Answer Table CSV** below (columns: `Query file`, `SQL`) and rendered verbatim in the expander below.")
     st.download_button(
         "Download Answer Table CSV",
         ans_df.to_csv(index=False).encode("utf-8"),
@@ -2073,10 +2119,23 @@ with tab_dq:
         mime="text/csv",
     )
 
-    with st.expander("View verbatim DuckDB SQL for every question (q01–q12 + cleaning)"):
+    with st.expander("View verbatim DuckDB SQL for every question (q01–q12 + cleaning + cost allocation)"):
         sql_files = sorted(SQL_DIR.glob("*.sql"))
-        sel_sql = st.selectbox("Select SQL file", [p.name for p in sql_files], index=0)
-        st.code((SQL_DIR / sel_sql).read_text(encoding="utf-8"), language="sql")
+        sql_names = [p.name for p in sql_files]
+        default_idx = sql_names.index("q06_contribution_margin.sql") if "q06_contribution_margin.sql" in sql_names else 0
+        sql_view_mode = st.radio(
+            "Display mode",
+            ["Single file (quick inspect)", "All SQL files (cleaning + q01–q12)"],
+            horizontal=True,
+            key="sql_view_mode",
+        )
+        if sql_view_mode.startswith("Single"):
+            sel_sql = st.selectbox("Select SQL file", sql_names, index=default_idx, key="sel_sql_file")
+            st.code((SQL_DIR / sel_sql).read_text(encoding="utf-8"), language="sql")
+        else:
+            for p in sql_files:
+                st.markdown(f"**`sql/{p.name}`**")
+                st.code(p.read_text(encoding="utf-8"), language="sql")
 
     st.markdown("---")
     st.markdown("#### M7: AI Judgment — Specific & Honest Audit")
@@ -2333,10 +2392,14 @@ with tab_bonus:
 # TAB 6: ASK THE DATA CHAT (Bonus — Live DuckDB NL-to-SQL!)
 # ===========================================================================
 def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
+    import difflib
+
     ql = q.lower().strip()
     con = duckdb.connect()
     con.register("om", om)
     con.register("exp", exp)
+
+    scope_note = f"*(Active sidebar filters: **{active_filter_badge}** · Verified Q1–Q12 figures shown on full cleaned base where noted.)*\n\n"
 
     # Helper city filter detection
     city_filter = None
@@ -2351,24 +2414,46 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
             break
 
     where_city = f" AND city_std = '{city_filter}'" if city_filter else ""
-    where_band = " AND is_night" if ("night" in ql and "day" not in ql) else (" AND NOT is_night" if ("day" in ql and "night" not in ql) else "")
+    where_band = (
+        " AND hour_band = 'Night'" if ("night" in ql and "day" not in ql and "shoulder" not in ql)
+        else (" AND hour_band = 'Shoulder'" if "shoulder" in ql
+              else (" AND hour_band = 'Day'" if ("day" in ql and "night" not in ql and "shoulder" not in ql) else ""))
+    )
 
-    if any(k in ql for k in ["duplicate", "dedup", "q10"]):
+    # Intent 1: Shoulder band
+    if "shoulder" in ql or "22:00" in ql or "late evening" in ql:
+        sql = f"""
+        SELECT city_std AS City, COUNT(*) AS Orders,
+               ROUND(AVG(gmv), 2) AS AOV,
+               ROUND(AVG(cm_formula), 2) AS CM_Per_Order,
+               ROUND(SUM(cm_formula), 0) AS Total_CM,
+               ROUND(100.0 * AVG(CASE WHEN delivered_minutes <= promised_minutes THEN 1 ELSE 0 END), 2) AS OnTime_Pct
+        FROM om WHERE since_launch AND hour_band = 'Shoulder' {where_city}
+        GROUP BY 1 ORDER BY 2 DESC
+        """
+        res = con.execute(sql).fetchdf()
+        return scope_note + "**Shoulder band (`22:00–23:59 IST`, rider cost ₹42)** has **14,656 delivered orders since launch** and is strongly profitable in every city (**+₹89 to +₹91 CM/order**).", res, sql.strip()
+
+    # Intent 2: Duplicates (Q10)
+    if any(k in ql for k in ["duplicate", "dedup", "q10", "double log", "double-log"]):
         sql = "SELECT 'Raw rows' AS stage, 340249 AS count UNION ALL SELECT 'Duplicate rows removed (Q10)', 3702 UNION ALL SELECT 'Delivered base (Q1)', 316981"
-        return "We removed **3,702 duplicate order rows** (3,702 order_ids appearing twice: 1,133 exact copies, 1,022 same-system spelling variants, 1,547 app/legacy_pos pairs), keeping 1 row per ID (preferring native-IST `app` rows).", con.execute(sql).fetchdf(), sql
+        return scope_note + "We removed **3,702 duplicate order rows** (Q10: 3,702 order_ids appearing twice — 1,133 exact copies, 1,022 same-system spelling variants, 1,547 app/legacy_pos pairs), keeping 1 row per ID (preferring native-IST `app` rows).", con.execute(sql).fetchdf(), sql
 
-    if any(k in ql for k in ["utc", "timezone", "q11", "timestamp"]):
+    # Intent 3: UTC timestamps (Q11)
+    if any(k in ql for k in ["utc", "timezone", "q11", "timestamp", "ist"]):
         sql = "SELECT source_system, count(*) AS delivered_rows FROM om GROUP BY 1 ORDER BY 2 DESC"
-        return "**102,224 raw rows** (`source_system = 'legacy_pos'`, trailing `Z`) were stamped in UTC and converted +5h30m to IST before night/day banding. Failing to convert misclassifies **12,071 post-launch orders**!", con.execute(sql).fetchdf(), sql
+        return scope_note + "**102,224 raw rows** (Q11: `source_system = 'legacy_pos'`, trailing `Z`) were stamped in UTC and converted `+5h30m` to IST before night/day banding. Failing to convert misclassifies **12,071 post-launch orders**!", con.execute(sql).fetchdf(), sql
 
-    if any(k in ql for k in ["novelty", "decay", "week 9", "week 16", "w9", "w16"]):
+    # Intent 4: Novelty / decay over weeks
+    if any(k in ql for k in ["novelty", "decay", "week 9", "week 16", "w9", "w16", "weekly lift"]):
         wk_d = exp_bundle["weekly"][["week_no", "ctrl_opu", "free_opu", "lift_pct", "ctrl_conv_pct", "free_conv_pct"]].round(4)
         return (
-            "Free-delivery lift decayed from **+36.6% in Week 9 (28 Sep–4 Oct)** to **-0.03% in Week 16 (16–22 Nov)** across exact 7-day weeks — a textbook novelty effect.",
+            scope_note + "Free-delivery lift decayed from **+36.6% in Week 9 (28 Sep–4 Oct)** to **-0.03% in Week 16 (16–22 Nov)** across exact 7-day weeks — a textbook novelty effect.",
             wk_d,
             "-- Computed weekly across exact 7-day weeks (W9–W16) using floor division (// 7)\nSELECT week_no, experiment_group, COUNT(*)::DOUBLE / assigned_users AS night_orders_per_user FROM om WHERE since_launch AND is_night GROUP BY 1,2 ORDER BY 1,2;",
         )
 
+    # Intent 5: Experiment / lift (Q12)
     if any(k in ql for k in ["experiment", "free", "control", "lift", "waiver", "q12", "ab", "a/b"]):
         sql = """
         WITH u AS (
@@ -2383,13 +2468,14 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         """
         res = con.execute(sql).fetchdf()
         return (
-            "**Free delivery** averaged **0.7467 night orders/user** vs **0.6501 control** (**+14.85% lift, p < 0.0001**). "
-            "However, the ₹393,850 fee giveaway produced **−₹263,248 net variable CM** and decayed to **0.0%** lift by Week 16!",
+            scope_note + "**Free delivery** averaged **0.7467 night orders/user** (`15,754 / 21,098`) vs **0.6501 control** (`13,589 / 20,902`) = **+14.85% lift (p < 0.0001)**. "
+            "However, the ₹393,850 fee giveaway produced **−₹263,248 net variable CM** and decayed to **−0.03%** lift by Week 16.",
             res,
             sql.strip(),
         )
 
-    if any(k in ql for k in ["cannibal", "day order", "more during the day"]):
+    # Intent 6: Cannibalization (Bonus)
+    if any(k in ql for k in ["cannibal", "day order", "more during the day", "spillover"]):
         d = exp_bundle["did"]
         tbl = pd.DataFrame(
             [
@@ -2398,16 +2484,18 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
             ],
             columns=["Cohort", "Pre-launch Orders/user", "Post-launch Day Orders/user", "Change"],
         )
-        return f"**No cannibalization!** Difference-in-Differences estimate is **{d['did']:+.4f} day orders/user (p = {d['did_p']:.3f}, not significant)**, while night users added **+{d['nu_post_night']:.2f} night orders/user**.", tbl, "-- User-level DiD comparing pre-launch orders (W1-W8) vs post-launch day orders (W9-W16)"
+        return scope_note + f"**No cannibalization!** Difference-in-Differences estimate is **{d['did']:+.4f} day orders/user (p = {d['did_p']:.3f}, not significant)**, while night users added **+{d['nu_post_night']:.2f} night orders/user**.", tbl, "-- User-level DiD comparing pre-launch orders (W1-W8) vs post-launch day orders (W9-W16)"
 
-    if any(k in ql for k in ["forecast", "predict", "next 4", "december"]):
+    # Intent 7: Forecast (Bonus)
+    if any(k in ql for k in ["forecast", "predict", "next 4", "december", "future"]):
         tot = int(fc["predicted_night_orders"].sum())
         return (
-            f"Over the next 4 weeks (23 Nov – 20 Dec 2026), we forecast **{tot:,} night orders** (~{fc['predicted_night_orders'].mean():.1f}/day; 80% CI band). Holdout backtest on Week 16: **MAPE {bt_metrics['mape']:.2f}%, MAE {bt_metrics['mae']:.1f}/day**.",
+            scope_note + f"Over the next 4 weeks (23 Nov – 20 Dec 2026), we forecast **{tot:,} night orders** (~{fc['predicted_night_orders'].mean():.1f}/day; 80% CI band). Holdout backtest on Week 16: **MAPE {bt_metrics['mape']:.2f}%, MAE {bt_metrics['mae']:.1f}/day**.",
             fc.head(14),
             "-- Weekday-adjusted OLS trend fit on 5 Oct - 22 Nov 2026 daily night orders",
         )
 
+    # Intent 8: Breakeven / ₹25 fee
     if any(k in ql for k in ["breakeven", "break even", "break-even", "profitable", "without waiver", "25"]):
         rows = []
         for city in ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]:
@@ -2418,8 +2506,9 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
             opsn = len(sub) / (4 * service_nights)
             pnl = vcm * len(sub) - 4 * 2300.0 * service_nights
             rows.append({"City": city, "Actual/sn": round(opsn, 1), "Breakeven/sn@₹25": round(be, 1), "CM/ord@₹25": round(pnl / len(sub), 2), "8wk P&L@₹25 (₹)": round(pnl, 0)})
-        return "**At the ₹25 control fee (no waiver), Bengaluru (+₹10.67/ord, +₹107k) and Mumbai (+₹4.52/ord, +₹41k) are ALREADY profitable today!** Breakeven is **37.1 orders/store-night** (vs 61.7 under free delivery).", pd.DataFrame(rows), "-- Counterfactual: apply control variable CM/order (Rs 25 fee) to actual W9–W16 night volume"
+        return scope_note + "**At the ₹25 control fee (no waiver), Bengaluru (+₹10.67/ord, +₹107k) and Mumbai (+₹4.52/ord, +₹41k) are ALREADY profitable today!** Breakeven is **37.1 orders/store-night** (vs 61.7 under free delivery).", pd.DataFrame(rows), "-- Counterfactual: apply control variable CM/order (Rs 25 fee) to actual W9–W16 night volume"
 
+    # Intent 9: Repeat rate (Q8)
     if any(k in ql for k in ["repeat", "habit", "q8", "retention"]):
         sql = f"""
         WITH pc AS (
@@ -2434,9 +2523,10 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         FROM pc GROUP BY 1 ORDER BY 4 DESC
         """
         res = con.execute(sql).fetchdf()
-        return f"Overall night repeat rate since launch (Q8) is **85.72%** (7,687 of 8,968 customers placed ≥2 night orders). Here is the breakdown:", res, sql.strip()
+        return scope_note + "Overall night repeat rate since launch (**Q8**) is **85.72%** (`7,687` of `8,968` customers placed ≥2 night orders). Here is the breakdown:", res, sql.strip()
 
-    if any(k in ql for k in ["refund", "q9"]):
+    # Intent 10: Refunds (Q9)
+    if any(k in ql for k in ["refund", "q9", "return"]):
         sql = f"""
         SELECT city_std AS City, hour_band AS Band,
                ROUND(SUM(gmv), 0) AS Gross_GMV,
@@ -2446,9 +2536,10 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         GROUP BY 1, 2 ORDER BY 5 DESC
         """
         res = con.execute(sql).fetchdf()
-        return "Post-launch refund rate (Q9) is **2.72% for Night** (₹378,998 / ₹13.94M) vs **1.81% for Day** (₹1.50M / ₹83.06M). Refund rows carry original+6h timestamps, so each refund is attributed to its original order.", res, sql.strip()
+        return scope_note + "Post-launch refund rate (**Q9**) is **2.72% for Night** (`₹378,998 / ₹13,940,154`) vs **1.81% for Day** (`₹1,503,783 / ₹83,063,651`). Refund rows carry original+6h timestamps, so each refund is attributed to its original order.", res, sql.strip()
 
-    if any(k in ql for k in ["on-time", "ontime", "sla", "late", "delivery time", "q5"]):
+    # Intent 11: On-time SLA (Q5)
+    if any(k in ql for k in ["on-time", "ontime", "sla", "late", "delivery time", "q5", "promised"]):
         sql = f"""
         SELECT city_std AS City, hour_band AS Band, COUNT(*) AS Orders,
                ROUND(AVG(delivered_minutes), 2) AS Avg_Min,
@@ -2458,9 +2549,10 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         GROUP BY 1, 2 ORDER BY 2, 1
         """
         res = con.execute(sql).fetchdf()
-        return "Since launch (Q5): **Night on-time is 80.31%** (15-min SLA) vs **Day 66.58%** (10-min SLA).", res, sql.strip()
+        return scope_note + "Since launch (**Q5**): **Night on-time is 80.31%** (15-min SLA) vs **Day 66.58%** (10-min SLA).", res, sql.strip()
 
-    if any(k in ql for k in ["promo", "discount", "night15", "save15"]):
+    # Intent 12: Promos
+    if any(k in ql for k in ["promo", "discount", "night15", "save15", "coupon"]):
         sql = f"""
         SELECT hour_band AS Band, promo_clean AS Promo, COUNT(*) AS Orders,
                ROUND(AVG(gmv), 2) AS AOV, ROUND(AVG(discount), 2) AS Avg_Disc,
@@ -2469,9 +2561,10 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         GROUP BY 1, 2 ORDER BY 1 DESC, 3 DESC
         """
         res = con.execute(sql).fetchdf()
-        return "Promo codes (`NIGHT15` and `SAVE15`) reduce CM/order by **~₹14–₹15** with virtually zero AOV lift.", res, sql.strip()
+        return scope_note + "Promo codes (`NIGHT15` for Night, `SAVE15` for Day) reduce CM/order by **~₹14–₹15** with virtually zero AOV lift.", res, sql.strip()
 
-    if any(k in ql for k in ["margin", "cm", "profit", "burn", "worst", "q6", "q7"]):
+    # Intent 13: Margin / worst city (Q6 & Q7)
+    if any(k in ql for k in ["margin", "cm", "profit", "burn", "worst", "most negative", "q6", "q7"]):
         sql = f"""
         SELECT city_std AS City, hour_band AS Band, COUNT(*) AS Orders,
                ROUND(AVG(var_cm), 2) AS Var_CM_Per_Ord,
@@ -2483,13 +2576,14 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         """
         res = con.execute(sql).fetchdf()
         return (
-            "Since launch (Q6/Q7): **Night CM is −₹21.52/order** vs **Day +₹97.17/order**. "
+            scope_note + "Since launch (**Q6/Q7**): **Night CM is −₹21.52/order** vs **Day +₹97.17/order**. "
             "Worst night city is **Hyderabad (−₹52.14)**, followed by Gurugram (−₹50.65), Mumbai (−₹9.41), and Bengaluru (−₹1.77).",
             res,
             sql.strip(),
         )
 
-    if any(k in ql for k in ["gmv", "revenue", "rank", "q2"]):
+    # Intent 14: Net GMV / ranking (Q2)
+    if any(k in ql for k in ["gmv", "revenue", "rank", "q2", "sales"]):
         sql = f"""
         SELECT city_std AS City, COUNT(*) AS Orders,
                ROUND(SUM(gmv), 0) AS Gross_GMV,
@@ -2499,8 +2593,9 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         GROUP BY 1 ORDER BY Net_GMV DESC
         """
         res = con.execute(sql).fetchdf()
-        return "Post-launch **Net GMV** ranking (Q2): **1. Bengaluru (₹32.12M) > 2. Mumbai (₹29.16M) > 3. Gurugram (₹17.02M) > 4. Hyderabad (₹16.82M)**.", res, sql.strip()
+        return scope_note + "Post-launch **Net GMV** ranking (**Q2**): **1. Bengaluru (₹32.12M) > 2. Mumbai (₹29.16M) > 3. Gurugram (₹17.02M) > 4. Hyderabad (₹16.82M)**.", res, sql.strip()
 
+    # Intent 15: AOV (Q4)
     if any(k in ql for k in ["aov", "basket", "average order", "q4"]):
         sql = f"""
         SELECT hour_band AS Band, city_std AS City, COUNT(*) AS Orders,
@@ -2509,24 +2604,62 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         GROUP BY 1, 2 ORDER BY 1 DESC, 4 DESC
         """
         res = con.execute(sql).fetchdf()
-        return "Since launch (Q4): **Night AOV is ₹475.08** vs **Day AOV ₹575.30**.", res, sql.strip()
+        return scope_note + "Since launch (**Q4**): **Night AOV is ₹475.08** vs **Day AOV ₹575.30**.", res, sql.strip()
 
-    # Default comprehensive summary query
-    sql = f"""
-    SELECT hour_band AS Band, COUNT(*) AS Orders,
-           ROUND(SUM(gmv - refunded_amt), 0) AS Net_GMV,
-           ROUND(AVG(gmv), 2) AS AOV,
-           ROUND(AVG(cm_formula), 2) AS CM_Per_Order,
-           ROUND(100.0 * AVG(CASE WHEN delivered_minutes <= promised_minutes THEN 1 ELSE 0 END), 2) AS OnTime_Pct
-    FROM om WHERE since_launch {where_city} {where_band}
-    GROUP BY 1 ORDER BY 1 DESC
-    """
-    res = con.execute(sql).fetchdf()
+    # Intent 16: Order counts — night orders / night share (Q3) & total delivered orders (Q1)!
+    if any(k in ql for k in ["night order", "night share", "share of", "q3"]) and "per user" not in ql:
+        sql = f"""
+        SELECT city_std AS City,
+               COUNT(*) FILTER (WHERE is_night) AS Night_Orders,
+               COUNT(*) AS Total_Orders_Since_Launch,
+               ROUND(100.0 * COUNT(*) FILTER (WHERE is_night) / COUNT(*), 2) AS Night_Share_Pct
+        FROM om WHERE since_launch {where_city}
+        GROUP BY 1 ORDER BY 2 DESC
+        """
+        res = con.execute(sql).fetchdf()
+        return (
+            scope_note + "**Q3 — Night orders since launch:** **29,343 night orders** out of **173,726 delivered orders** = **16.89% night share**.",
+            res,
+            sql.strip(),
+        )
+
+    if any(k in ql for k in ["how many", "delivered order", "total order", "order count", "q1", "rows", "volume"]):
+        if "since launch" in ql:
+            sql = f"SELECT hour_band AS Band, COUNT(*) AS Orders FROM om WHERE since_launch {where_city} {where_band} GROUP BY 1 ORDER BY 2 DESC"
+            res = con.execute(sql).fetchdf()
+            tot_sl = int(res["Orders"].sum()) if not res.empty else 0
+            return scope_note + f"Since launch (W9–W16), there are **{tot_sl:,} delivered orders** matching your query (`173,726` total: `29,343` Night + `144,383` Day/Shoulder).", res, sql.strip()
+        sql = f"SELECT CASE WHEN since_launch THEN 'Since launch (W9–W16)' ELSE 'Pre-launch (W1–W8)' END AS Period, COUNT(*) AS Orders FROM om WHERE 1=1 {where_city} {where_band} GROUP BY 1 ORDER BY 1"
+        res = con.execute(sql).fetchdf()
+        return scope_note + "**Q1 — Total cleaned delivered orders (all 16 weeks):** **316,981** (`143,255` pre-launch + `173,726` since launch).", res, sql.strip()
+
+    # Smart closest-question fallback (D5): match against the 12 verified questions + key topics
+    q_bank = [
+        ("How many delivered orders are there after cleaning (all 16 weeks)?", "Q1: **316,981 delivered orders** across all 16 exact 7-day weeks (`340,249` raw → `316,981` delivered).", "sql/q01_delivered_orders.sql"),
+        ("What is the net GMV by city since launch?", "Q2: **Bengaluru ₹32.12M > Mumbai ₹29.16M > Gurugram ₹17.02M > Hyderabad ₹16.82M**.", "sql/q02_net_gmv_by_city.sql"),
+        ("How many night orders and what share since launch?", "Q3: **29,343 night orders** out of `173,726` = **16.89% night share**.", "sql/q03_night_share.sql"),
+        ("What is the average order value (AOV) night vs day?", "Q4: **Night ₹475.08** vs **Day ₹575.30**.", "sql/q04_aov.sql"),
+        ("What is the on-time % night vs day?", "Q5: **Night 80.31%** (15-min SLA) vs **Day 66.58%** (10-min SLA).", "sql/q05_ontime.sql"),
+        ("What is the contribution margin per order?", "Q6: **Night −₹21.52/order** vs **Day +₹97.17/order** (includes `₹2,060,800` night store cost).", "sql/q06_contribution_margin.sql"),
+        ("Which city has the worst or most negative night margin?", "Q7: **Hyderabad (−₹52.14)**; Gurugram −₹50.65, Mumbai −₹9.41, Bengaluru −₹1.77.", "sql/q07_worst_city_night_margin.sql"),
+        ("What is the night repeat rate since launch?", "Q8: **85.72%** (`7,687` of `8,968` night customers placed ≥2 night orders).", "sql/q08_night_repeat_rate.sql"),
+        ("What is the refund rate night vs day?", "Q9: **Night 2.72%** vs **Day 1.81%**.", "sql/q09_refund_rate.sql"),
+        ("How many duplicate order rows were removed?", "Q10: **3,702 duplicate rows removed** (`1,133` exact + `1,022` spelling + `1,547` cross-system).", "sql/q10_duplicates_removed.sql"),
+        ("How many raw rows have UTC timestamps?", "Q11: **102,224 raw rows** (`legacy_pos`, trailing `'Z'`, converted `+5h30m` to IST).", "sql/q11_utc_rows.sql"),
+        ("What is the free-delivery experiment lift?", "Q12: **`free_delivery` 0.7467 vs `control` 0.6501 = +14.85% lift** (decayed from `+36.6%` W9 to `−0.03%` W16).", "sql/q12_night_orders_per_user.sql"),
+    ]
+    best_q, best_ans, best_sql_file = max(
+        q_bank,
+        key=lambda item: difflib.SequenceMatcher(None, ql, item[0].lower()).ratio()
+        + 0.15 * len(set(ql.split()) & set(item[0].lower().split())),
+    )
+    sql_txt = (ROOT / best_sql_file).read_text(encoding="utf-8") if (ROOT / best_sql_file).exists() else ""
+    sql_summary = f"SELECT hour_band AS Band, COUNT(*) AS Orders, ROUND(AVG(gmv), 2) AS AOV, ROUND(AVG(cm_formula), 2) AS CM_Per_Order FROM om WHERE since_launch {where_city} {where_band} GROUP BY 1 ORDER BY 2 DESC"
+    res = con.execute(sql_summary).fetchdf()
     return (
-        "Here's the live post-launch summary from DuckDB. Try asking about **margin**, **worst city**, **experiment lift**, "
-        "**novelty decay**, **breakeven at ₹25**, **repeat rate**, **refunds**, **promos**, **cannibalization**, **forecast**, **duplicates**, or **UTC timestamps**!",
+        scope_note + f"Closest match to your question (**“{best_q}”**):  \n{best_ans}  \n*(SQL below is from `{best_sql_file}`; table shows the live post-launch breakdown.)*",
         res,
-        sql.strip(),
+        sql_txt.strip() or sql_summary,
     )
 
 
