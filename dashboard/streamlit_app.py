@@ -849,13 +849,31 @@ def compute_experiment_bundle(om: pd.DataFrame, exp: pd.DataFrame, cust: pd.Data
     c = u[u["experiment_group"] == "control"]
 
     def welch_row(label: str, a: np.ndarray, b: np.ndarray, fmt: str = ".4f", is_pct: bool = False):
+        if len(a) == 0 or len(b) == 0:
+            return {
+                "Metric": label,
+                "Free Delivery": round(float(np.mean(a)) * (100.0 if is_pct else 1.0), 2 if is_pct else 4) if len(a) else None,
+                "Control": round(float(np.mean(b)) * (100.0 if is_pct else 1.0), 2 if is_pct else 4) if len(b) else None,
+                "Diff (F - C)": None,
+                "95% CI": "—",
+                "Lift %": "—",
+                "SMD": None,
+                "p-value": "—",
+                "_p": float("nan"),
+            }
         ma, mb = float(np.mean(a)), float(np.mean(b))
         diff = ma - mb
-        se = float(np.sqrt(np.var(a, ddof=1) / len(a) + np.var(b, ddof=1) / len(b)))
+        va = float(np.var(a, ddof=1)) if len(a) > 1 else 0.0
+        vb = float(np.var(b, ddof=1)) if len(b) > 1 else 0.0
+        se = float(np.sqrt(va / len(a) + vb / len(b)))
         ci_l, ci_h = diff - 1.96 * se, diff + 1.96 * se
-        _, pval = stats.ttest_ind(a, b, equal_var=False)
+        if len(a) > 1 and len(b) > 1 and (va > 0 or vb > 0):
+            _, pval = stats.ttest_ind(a, b, equal_var=False)
+            pval = float(pval)
+        else:
+            pval = float("nan")
         lift = ((ma / mb) - 1) * 100 if mb != 0 else np.nan
-        pooled = np.sqrt((np.var(a, ddof=1) + np.var(b, ddof=1)) / 2)
+        pooled = np.sqrt((va + vb) / 2)
         smd = diff / pooled if pooled > 0 else 0.0
         scale = 100.0 if is_pct else 1.0
         return {
@@ -868,8 +886,8 @@ def compute_experiment_bundle(om: pd.DataFrame, exp: pd.DataFrame, cust: pd.Data
             else f"[{ci_l * scale:+.2f} pp, {ci_h * scale:+.2f} pp]",
             "Lift %": f"{lift:+.2f}%" if np.isfinite(lift) else "—",
             "SMD": round(smd, 4),
-            "p-value": "<0.0001" if pval < 1e-4 else f"{pval:.4f}",
-            "_p": float(pval),
+            "p-value": "—" if not np.isfinite(pval) else ("<0.0001" if pval < 1e-4 else f"{pval:.4f}"),
+            "_p": pval,
         }
 
     # Randomization check
@@ -912,55 +930,69 @@ def compute_experiment_bundle(om: pd.DataFrame, exp: pd.DataFrame, cust: pd.Data
     ]
     eff_df = pd.DataFrame(eff_rows).drop(columns=["_p"])
 
-    # TRUE weekly novelty decay (exact W9–W16!)
-    wk_g = (
-        post_n.groupby(["week_no", "experiment_group"])
-        .agg(orders=("order_id", "count"), users=("customer_id", "nunique"))
-        .reset_index()
-    )
-    piv_o = wk_g.pivot(index="week_no", columns="experiment_group", values="orders").fillna(0)
-    piv_u = wk_g.pivot(index="week_no", columns="experiment_group", values="users").fillna(0)
-    weekly = pd.DataFrame(index=piv_o.index)
-    weekly["ctrl_opu"] = piv_o["control"] / sizes["control"]
-    weekly["free_opu"] = piv_o["free_delivery"] / sizes["free_delivery"]
-    weekly["lift_pct"] = (weekly["free_opu"] / weekly["ctrl_opu"] - 1) * 100
-    weekly["ctrl_conv_pct"] = piv_u["control"] / sizes["control"] * 100
-    weekly["free_conv_pct"] = piv_u["free_delivery"] / sizes["free_delivery"] * 100
+    # TRUE weekly novelty decay (exact W9–W16!) — safe against empty promo slices (e.g. SAVE15)
+    n_ctrl_users = int(sizes.get("control", 0))
+    n_free_users = int(sizes.get("free_delivery", 0))
+    if not post_n.empty:
+        wk_g = (
+            post_n.groupby(["week_no", "experiment_group"])
+            .agg(orders=("order_id", "count"), users=("customer_id", "nunique"))
+            .reset_index()
+        )
+        piv_o = (
+            wk_g.pivot(index="week_no", columns="experiment_group", values="orders")
+            .reindex(columns=["control", "free_delivery"], fill_value=0)
+            .fillna(0)
+        )
+        piv_u = (
+            wk_g.pivot(index="week_no", columns="experiment_group", values="users")
+            .reindex(columns=["control", "free_delivery"], fill_value=0)
+            .fillna(0)
+        )
+        weekly = pd.DataFrame(index=piv_o.index)
+        weekly["ctrl_opu"] = piv_o["control"] / n_ctrl_users if n_ctrl_users else 0.0
+        weekly["free_opu"] = piv_o["free_delivery"] / n_free_users if n_free_users else 0.0
+        weekly["lift_pct"] = np.where(
+            weekly["ctrl_opu"] > 0, (weekly["free_opu"] / weekly["ctrl_opu"] - 1) * 100, np.nan
+        )
+        weekly["ctrl_conv_pct"] = piv_u["control"] / n_ctrl_users * 100 if n_ctrl_users else 0.0
+        weekly["free_conv_pct"] = piv_u["free_delivery"] / n_free_users * 100 if n_free_users else 0.0
 
-    # Approximate 95% CI on weekly lift via user-level Poisson SE (matches bootstrap closely for counts)
-    f_post_wk = (
-        post_n[post_n["experiment_group"] == "free_delivery"]
-        .groupby(["week_no", "customer_id"])
-        .size()
-        .reset_index(name="n")
-    )
-    c_post_wk = (
-        post_n[post_n["experiment_group"] == "control"]
-        .groupby(["week_no", "customer_id"])
-        .size()
-        .reset_index(name="n")
-    )
-    ci_lo, ci_hi = [], []
-    for w in weekly.index:
-        fn = f_post_wk.loc[f_post_wk["week_no"] == w, "n"].values
-        cn = c_post_wk.loc[c_post_wk["week_no"] == w, "n"].values
-        # Pad zeros up to total assigned users
-        var_f = (np.sum(fn**2) - (np.sum(fn) ** 2) / sizes["free_delivery"]) / (
-            sizes["free_delivery"] * (sizes["free_delivery"] - 1)
+        f_post_wk = (
+            post_n[post_n["experiment_group"] == "free_delivery"]
+            .groupby(["week_no", "customer_id"])
+            .size()
+            .reset_index(name="n")
         )
-        var_c = (np.sum(cn**2) - (np.sum(cn) ** 2) / sizes["control"]) / (
-            sizes["control"] * (sizes["control"] - 1)
+        c_post_wk = (
+            post_n[post_n["experiment_group"] == "control"]
+            .groupby(["week_no", "customer_id"])
+            .size()
+            .reset_index(name="n")
         )
-        mf, mc = weekly.loc[w, "free_opu"], weekly.loc[w, "ctrl_opu"]
-        # Delta method SE for ratio mf/mc
-        se_ratio = (mf / mc) * np.sqrt(var_f / (mf**2) + var_c / (mc**2))
-        ci_lo.append((mf / mc - 1 - 1.96 * se_ratio) * 100)
-        ci_hi.append((mf / mc - 1 + 1.96 * se_ratio) * 100)
-    weekly["ci_lo"] = ci_lo
-    weekly["ci_hi"] = ci_hi
+        ci_lo, ci_hi = [], []
+        for w in weekly.index:
+            fn = f_post_wk.loc[f_post_wk["week_no"] == w, "n"].values
+            cn = c_post_wk.loc[c_post_wk["week_no"] == w, "n"].values
+            mf, mc = float(weekly.loc[w, "free_opu"]), float(weekly.loc[w, "ctrl_opu"])
+            if mf > 0 and mc > 0 and n_free_users > 1 and n_ctrl_users > 1:
+                var_f = (np.sum(fn**2) - (np.sum(fn) ** 2) / n_free_users) / (n_free_users * (n_free_users - 1))
+                var_c = (np.sum(cn**2) - (np.sum(cn) ** 2) / n_ctrl_users) / (n_ctrl_users * (n_ctrl_users - 1))
+                se_ratio = (mf / mc) * np.sqrt(max(0.0, var_f) / (mf**2) + max(0.0, var_c) / (mc**2))
+                ci_lo.append((mf / mc - 1 - 1.96 * se_ratio) * 100)
+                ci_hi.append((mf / mc - 1 + 1.96 * se_ratio) * 100)
+            else:
+                ci_lo.append(np.nan)
+                ci_hi.append(np.nan)
+        weekly["ci_lo"] = ci_lo
+        weekly["ci_hi"] = ci_hi
+    else:
+        weekly = pd.DataFrame(
+            columns=["week_no", "ctrl_opu", "free_opu", "lift_pct", "ctrl_conv_pct", "free_conv_pct", "ci_lo", "ci_hi"]
+        ).set_index("week_no")
 
     # Exact Fee Waiver P&L
-    scale = sizes["free_delivery"] / sizes["control"]
+    scale = (n_free_users / n_ctrl_users) if n_ctrl_users else 1.0
     f_n = int((post_n["experiment_group"] == "free_delivery").sum())
     c_n = int((post_n["experiment_group"] == "control").sum())
     fee_waived = f_n * 25.0 - float(post_n.loc[post_n["experiment_group"] == "free_delivery", "delivery_fee"].sum())
@@ -968,25 +1000,33 @@ def compute_experiment_bundle(om: pd.DataFrame, exp: pd.DataFrame, cust: pd.Data
     var_c_tot_scaled = float(c["night_var_cm"].sum()) * scale
     net_waiver_impact = var_f_tot - var_c_tot_scaled
     inc_orders = f_n - c_n * scale
-    ctrl_var_cm_per_order = float(post_n.loc[post_n["experiment_group"] == "control", "var_cm"].mean())
-    free_var_cm_per_order = float(post_n.loc[post_n["experiment_group"] == "free_delivery", "var_cm"].mean())
+    ctrl_sub = post_n.loc[post_n["experiment_group"] == "control", "var_cm"]
+    free_sub = post_n.loc[post_n["experiment_group"] == "free_delivery", "var_cm"]
+    ctrl_var_cm_per_order = float(ctrl_sub.mean()) if not ctrl_sub.empty else 0.0
+    free_var_cm_per_order = float(free_sub.mean()) if not free_sub.empty else 0.0
 
-    # Cannibalization DiD
+    # Cannibalization DiD (safe when nu is empty, e.g. SAVE15 day-only promo)
     nu = u[u["n_night"] > 0]
     nn = u[u["n_night"] == 0]
-    d_nu = nu["n_day_post"] - nu["n_pre"]
-    d_nn = nn["n_day_post"] - nn["n_pre"]
-    _, did_p = stats.ttest_ind(d_nu, d_nn, equal_var=False)
+    if len(nu) > 1 and len(nn) > 1:
+        d_nu = nu["n_day_post"] - nu["n_pre"]
+        d_nn = nn["n_day_post"] - nn["n_pre"]
+        _, did_p = stats.ttest_ind(d_nu, d_nn, equal_var=False)
+        did_val = float(d_nu.mean() - d_nn.mean())
+        did_p_val = float(did_p)
+    else:
+        did_val = float("nan")
+        did_p_val = float("nan")
     did_stats = {
         "n_night_users": len(nu),
         "n_never_users": len(nn),
-        "nu_pre": float(nu["n_pre"].mean()),
-        "nu_post_day": float(nu["n_day_post"].mean()),
-        "nu_post_night": float(nu["n_night"].mean()),
-        "nn_pre": float(nn["n_pre"].mean()),
-        "nn_post_day": float(nn["n_day_post"].mean()),
-        "did": float(d_nu.mean() - d_nn.mean()),
-        "did_p": float(did_p),
+        "nu_pre": float(nu["n_pre"].mean()) if len(nu) else 0.0,
+        "nu_post_day": float(nu["n_day_post"].mean()) if len(nu) else 0.0,
+        "nu_post_night": float(nu["n_night"].mean()) if len(nu) else 0.0,
+        "nn_pre": float(nn["n_pre"].mean()) if len(nn) else 0.0,
+        "nn_post_day": float(nn["n_day_post"].mean()) if len(nn) else 0.0,
+        "did": did_val,
+        "did_p": did_p_val,
     }
 
     return {
@@ -1851,88 +1891,95 @@ with tab_exp:
     )
 
     wk_e = live_exp["weekly"].copy()
-    wk_e["label"] = wk_e["week_no"].map(lambda w: f"W{int(w)}")
-    if period_sel.startswith("Week ") and int(period_sel.split()[1]) >= 9:
-        wk_sel_hl = int(period_sel.split()[1])
+    if wk_e.empty:
+        st.info(
+            f"No post-launch Night orders match the current filter (`City = {city_sel}`, `Promo = {promo_sel}`). "
+            "Note: `SAVE15` is a Day-only promo code, while `NIGHT15` applies to Night orders."
+        )
     else:
-        wk_sel_hl = None
-    nc1, nc2 = st.columns(2)
-    with nc1:
-        fig_nl = go.Figure()
-        fig_nl.add_trace(
-            go.Scatter(
-                x=wk_e["label"],
-                y=wk_e["free_opu"],
-                mode="lines+markers",
-                name="free_delivery (₹0 fee)",
-                line=dict(color=C_NIGHT, width=2.8),
-                marker=dict(size=8),
+        wk_e["label"] = wk_e["week_no"].map(lambda w: f"W{int(w)}")
+        if period_sel.startswith("Week ") and int(period_sel.split()[1]) >= 9:
+            wk_sel_hl = int(period_sel.split()[1])
+        else:
+            wk_sel_hl = None
+        nc1, nc2 = st.columns(2)
+        with nc1:
+            fig_nl = go.Figure()
+            fig_nl.add_trace(
+                go.Scatter(
+                    x=wk_e["label"],
+                    y=wk_e["free_opu"],
+                    mode="lines+markers",
+                    name="free_delivery (₹0 fee)",
+                    line=dict(color=C_NIGHT, width=2.8),
+                    marker=dict(size=8),
+                )
             )
-        )
-        fig_nl.add_trace(
-            go.Scatter(
-                x=wk_e["label"],
-                y=wk_e["ctrl_opu"],
-                mode="lines+markers",
-                name="control (₹25 fee)",
-                line=dict(color=C_POS, width=2.8),
-                marker=dict(size=8),
+            fig_nl.add_trace(
+                go.Scatter(
+                    x=wk_e["label"],
+                    y=wk_e["ctrl_opu"],
+                    mode="lines+markers",
+                    name="control (₹25 fee)",
+                    line=dict(color=C_POS, width=2.8),
+                    marker=dict(size=8),
+                )
             )
-        )
-        if wk_sel_hl is not None and f"W{wk_sel_hl}" in list(wk_e["label"]):
-            idx_w = list(wk_e["label"]).index(f"W{wk_sel_hl}")
-            fig_nl.add_vrect(x0=idx_w - 0.35, x1=idx_w + 0.35, fillcolor="rgba(217,144,38,0.18)", line_width=0)
-        style_fig(fig_nl, height=360, title=f"Weekly Night Orders / User ({city_sel} · {promo_sel})")
-        nl_min = float(min(wk_e["free_opu"].min(), wk_e["ctrl_opu"].min()))
-        nl_max = float(max(wk_e["free_opu"].max(), wk_e["ctrl_opu"].max()))
-        fig_nl.update_yaxes(title_text="Night orders / assigned user", range=[max(0, nl_min * 0.85), max(0.01, nl_max * 1.15)])
-        fig_nl.update_xaxes(title_text="Exact 7-Day Post-Launch Week")
-        render_chart(fig_nl, key="exp_weekly_opu", note="Reacts live to City & Promo filters; highlights selected Week.")
+            if wk_sel_hl is not None and f"W{wk_sel_hl}" in list(wk_e["label"]):
+                idx_w = list(wk_e["label"]).index(f"W{wk_sel_hl}")
+                fig_nl.add_vrect(x0=idx_w - 0.35, x1=idx_w + 0.35, fillcolor="rgba(217,144,38,0.18)", line_width=0)
+            style_fig(fig_nl, height=360, title=f"Weekly Night Orders / User ({city_sel} · {promo_sel})")
+            nl_min = float(min(wk_e["free_opu"].min(), wk_e["ctrl_opu"].min()))
+            nl_max = float(max(wk_e["free_opu"].max(), wk_e["ctrl_opu"].max()))
+            fig_nl.update_yaxes(title_text="Night orders / assigned user", range=[max(0, nl_min * 0.85), max(0.01, nl_max * 1.15)])
+            fig_nl.update_xaxes(title_text="Exact 7-Day Post-Launch Week")
+            render_chart(fig_nl, key="exp_weekly_opu", note="Reacts live to City & Promo filters; highlights selected Week.")
 
-    with nc2:
-        fig_lt = go.Figure()
-        fig_lt.add_trace(
-            go.Bar(
-                x=wk_e["label"],
-                y=wk_e["lift_pct"],
-                marker_color=[
-                    C_WARN if (wk_sel_hl is not None and int(lbl[1:]) == wk_sel_hl)
-                    else (C_POS if v > 5 else C_SLATE)
-                    for lbl, v in zip(wk_e["label"], wk_e["lift_pct"])
-                ],
-                error_y=dict(
-                    type="data",
-                    symmetric=False,
-                    array=wk_e["ci_hi"] - wk_e["lift_pct"],
-                    arrayminus=wk_e["lift_pct"] - wk_e["ci_lo"],
-                    color=C_NAVY,
-                    thickness=1.4,
-                    width=5,
-                ),
-                name="Lift % (95% CI)",
+        with nc2:
+            wk_plot = wk_e.dropna(subset=["lift_pct"])
+            fig_lt = go.Figure()
+            fig_lt.add_trace(
+                go.Bar(
+                    x=wk_plot["label"],
+                    y=wk_plot["lift_pct"],
+                    marker_color=[
+                        C_WARN if (wk_sel_hl is not None and int(lbl[1:]) == wk_sel_hl)
+                        else (C_POS if v > 5 else C_SLATE)
+                        for lbl, v in zip(wk_plot["label"], wk_plot["lift_pct"])
+                    ],
+                    error_y=dict(
+                        type="data",
+                        symmetric=False,
+                        array=(wk_plot["ci_hi"] - wk_plot["lift_pct"]).fillna(0),
+                        arrayminus=(wk_plot["lift_pct"] - wk_plot["ci_lo"]).fillna(0),
+                        color=C_NAVY,
+                        thickness=1.4,
+                        width=5,
+                    ),
+                    name="Lift % (95% CI)",
+                )
             )
-        )
-        # Place percentage labels cleanly ABOVE each bar's upper 95% CI whisker (zero overlap!)
-        fig_lt.add_trace(
-            go.Scatter(
-                x=wk_e["label"],
-                y=wk_e["ci_hi"] + 2.8,
-                mode="text",
-                text=[f"{v:+.1f}%" for v in wk_e["lift_pct"]],
-                textposition="top center",
-                textfont=dict(size=10.5, color=C_NAVY, family="Outfit, Segoe UI, sans-serif"),
-                hoverinfo="skip",
-                showlegend=False,
-                cliponaxis=False,
+            lbl_y = wk_plot["ci_hi"].fillna(wk_plot["lift_pct"]) + 2.8
+            fig_lt.add_trace(
+                go.Scatter(
+                    x=wk_plot["label"],
+                    y=lbl_y,
+                    mode="text",
+                    text=[f"{v:+.1f}%" for v in wk_plot["lift_pct"]],
+                    textposition="top center",
+                    textfont=dict(size=10.5, color=C_NAVY, family="Outfit, Segoe UI, sans-serif"),
+                    hoverinfo="skip",
+                    showlegend=False,
+                    cliponaxis=False,
+                )
             )
-        )
-        fig_lt.add_hline(y=0, line_color=C_NAVY, line_width=1.2)
-        lt_min = float(min(wk_e["ci_lo"].min(), -8))
-        lt_max = float(wk_e["ci_hi"].max())
-        style_fig(fig_lt, height=360, title=f"Weekly Lift % with 95% CI ({city_sel} · {promo_sel})", show_legend=False)
-        fig_lt.update_yaxes(title_text="Lift % (free vs. control)", range=[lt_min - 6, lt_max + 12], ticksuffix="%")
-        fig_lt.update_xaxes(title_text="Exact 7-Day Post-Launch Week")
-        render_chart(fig_lt, key="exp_weekly_lift", note="Reacts live to City & Promo filters. Error bars show user-level 95% CIs.")
+            fig_lt.add_hline(y=0, line_color=C_NAVY, line_width=1.2)
+            lt_min = float(min(wk_plot["ci_lo"].dropna().min() if wk_plot["ci_lo"].notna().any() else -8, -8))
+            lt_max = float(wk_plot["ci_hi"].dropna().max() if wk_plot["ci_hi"].notna().any() else 20)
+            style_fig(fig_lt, height=360, title=f"Weekly Lift % with 95% CI ({city_sel} · {promo_sel})", show_legend=False)
+            fig_lt.update_yaxes(title_text="Lift % (free vs. control)", range=[lt_min - 6, lt_max + 12], ticksuffix="%")
+            fig_lt.update_xaxes(title_text="Exact 7-Day Post-Launch Week")
+            render_chart(fig_lt, key="exp_weekly_lift", note="Reacts live to City & Promo filters. Error bars show user-level 95% CIs.")
 
     st.markdown(f"#### Full Treatment Effects — *{city_sel} · {promo_sel}* (Welch 95% CIs)")
     st.dataframe(live_exp["eff_df"], width="stretch", hide_index=True)
@@ -2081,14 +2128,23 @@ with tab_dq:
 with tab_bonus:
     st.markdown(f"#### Bonus 1: Do Night Users Order More During the Day? (DiD) — *{city_sel} · {promo_sel}*")
     d = live_exp["did"]
-    did_verdict = "No statistically significant cannibalization." if d["did_p"] >= 0.05 else "Statistically significant difference detected in this filtered slice."
+    did_verdict = (
+        "Not enough Night orders in this filter slice to compute DiD."
+        if not np.isfinite(d["did_p"])
+        else (
+            "No statistically significant cannibalization."
+            if d["did_p"] >= 0.05
+            else "Statistically significant difference detected in this filtered slice."
+        )
+    )
+    did_est_str = f"{d['did']:+.4f} orders/user (p = {d['did_p']:.3f})" if np.isfinite(d["did_p"]) else "—"
     st.markdown(
         f"""
 <div class="callout-good">
   <b>Result: {did_verdict}</b>
   Night users (n={d['n_night_users']:,}): <b>{d['nu_pre']:.3f} → {d['nu_post_day']:.3f}</b> day orders/user ({d['nu_post_day']-d['nu_pre']:+.3f});
   never-night users (n={d['n_never_users']:,}): <b>{d['nn_pre']:.3f} → {d['nn_post_day']:.3f}</b> ({d['nn_post_day']-d['nn_pre']:+.3f}).
-  <b>DiD estimate: {d['did']:+.4f} orders/user (p = {d['did_p']:.3f})</b> — while night users added <b>+{d['nu_post_night']:.2f} night orders/user</b>.
+  <b>DiD estimate: {did_est_str}</b> — while night users added <b>+{d['nu_post_night']:.2f} night orders/user</b>.
 </div>
 """,
         unsafe_allow_html=True,
