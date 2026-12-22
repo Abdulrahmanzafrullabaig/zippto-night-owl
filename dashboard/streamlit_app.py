@@ -2454,7 +2454,7 @@ def answer_data_question(q: str) -> tuple[str, pd.DataFrame | None, str]:
         )
 
     # Intent 5: Experiment / lift (Q12)
-    if any(k in ql for k in ["experiment", "free", "control", "lift", "waiver", "q12", "ab", "a/b"]):
+    if any(k in ql for k in ["experiment", "free", "control", "lift", "waiver", "q12", "a/b", "ab test"]):
         sql = """
         WITH u AS (
           SELECT e.customer_id, e.experiment_group,
