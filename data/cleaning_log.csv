@@ -1,0 +1,12 @@
+Check / issue,Count,Action,Notes
+Raw order rows,340249,Input,All rows in orders.csv
+UTC timestamps,102224,Convert UTC to IST,Trailing Z denotes UTC; native timestamps are treated as IST
+Duplicate rows,3702,Keep one per order_id,Prefer app when an order is logged by both systems
+City spelling rows,102359,Map to canonical city,13 raw spellings mapped to 4 cities; see city_mapping.csv
+Test orders,900,Exclude,After deduplication
+Refund rows,10005,Split and link,"Negative amounts attributed to original order city, date and band"
+Cancelled orders,8661,Exclude,Delivered orders only
+Delivered orders,316981,Analysis base,"Raw minus duplicates, tests, refunds and cancellations"
+Unmapped city rows,0,Validate,Expected zero
+Unlinked refunds,0,Validate,Expected zero
+Store nights,896,Include fixed cost,0 store-nights had no orders

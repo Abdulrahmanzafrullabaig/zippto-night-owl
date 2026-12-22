@@ -1,0 +1,165 @@
+#,Question,Answer,Query file,SQL
+1,Delivered orders after cleaning (all 16 weeks),"delivered_orders_after_cleaning=316,981",sql/q01_delivered_orders.sql,"-- Q1: How many delivered orders are there after cleaning (all 16 weeks)?
+-- Base: orders_delivered = raw -> tz fixed -> deduped on order_id -> test orders removed
+--       -> refunds split out -> status = 'DELIVERED'.
+SELECT count(*) AS delivered_orders_after_cleaning
+FROM orders_delivered;
+"
+2,"Net GMV by city since launch, ranked","rank_by_net_gmv=1, city=Bengaluru, net_gmv=32,123,771.74 | rank_by_net_gmv=2, city=Mumbai, net_gmv=29,164,027.49 | rank_by_net_gmv=3, city=Gurugram, net_gmv=17,017,372.66 | rank_by_net_gmv=4, city=Hyderabad, net_gmv=16,815,852.52",sql/q02_net_gmv_by_city.sql,"-- Q2: Net GMV (GMV minus refunds) by city since launch, ranked.
+-- Refunds are negative rows; each is attributed to its original order's city.
+WITH gmv AS (
+  SELECT city_std AS city, sum(gmv) AS gross_gmv, count(*) AS orders
+  FROM orders_delivered WHERE since_launch GROUP BY 1
+),
+ref AS (
+  SELECT o.city_std AS city, -sum(r.refunded_gmv) AS refunded_gmv  -- refund rows are negative; report the amount refunded as a positive number
+  FROM refunds r JOIN orders_delivered o ON o.order_id = r.orig_order_id
+  WHERE o.since_launch GROUP BY 1
+)
+SELECT g.city, g.orders, round(g.gross_gmv, 2) AS gross_gmv,
+       round(coalesce(f.refunded_gmv, 0), 2) AS refunded_gmv,
+       round(g.gross_gmv - coalesce(f.refunded_gmv, 0), 2) AS net_gmv,
+       rank() OVER (ORDER BY g.gross_gmv - coalesce(f.refunded_gmv, 0) DESC) AS rank_by_net_gmv
+FROM gmv g LEFT JOIN ref f USING (city)
+ORDER BY net_gmv DESC;
+"
+3,Night share since launch,"night_share_pct=16.89, night_orders=29,343.00, total_orders_since_launch=173,726.00",sql/q03_night_share.sql,"-- Q3: Share of orders since launch that are night orders (%).
+SELECT round(100.0 * sum(CASE WHEN is_night THEN 1 ELSE 0 END) / count(*), 2) AS night_share_pct,
+       sum(CASE WHEN is_night THEN 1 ELSE 0 END) AS night_orders,
+       count(*) AS total_orders_since_launch
+FROM orders_delivered
+WHERE since_launch;
+"
+4,"AOV, night and day since launch","band=Day, aov_gmv=575.30 | band=Night, aov_gmv=475.08",sql/q04_aov.sql,"-- Q4: Average order value (gross GMV) of night vs day orders since launch.
+SELECT CASE WHEN is_night THEN 'Night' ELSE 'Day' END AS band,
+       count(*) AS orders, round(avg(gmv), 2) AS aov_gmv, round(sum(gmv), 2) AS total_gmv
+FROM orders_delivered
+WHERE since_launch
+GROUP BY 1 ORDER BY 1;
+"
+5,"On-time percentage, night and day since launch","band=Day, on_time_pct=66.58 | band=Night, on_time_pct=80.31",sql/q05_ontime.sql,"-- Q5: On-time % (delivered_minutes <= promised_minutes) for night and day since launch.
+SELECT CASE WHEN is_night THEN 'Night' ELSE 'Day' END AS band,
+       count(*) AS orders,
+       round(100.0 * sum(CASE WHEN delivered_minutes <= promised_minutes THEN 1 ELSE 0 END) / count(*), 2) AS on_time_pct,
+       round(avg(delivered_minutes), 2) AS avg_delivery_minutes
+FROM orders_delivered
+WHERE since_launch
+GROUP BY 1 ORDER BY 1;
+"
+6,"Contribution margin per order, night and day since launch","band=Day, contribution_margin_per_order=97.17 | band=Night, contribution_margin_per_order=-21.52",sql/q06_contribution_margin.sql,"-- Q6: Contribution margin per order for night and day orders since launch.
+-- Margin build-up (cost_sheet.json):
+--   net revenue = 22% of (GMV - discount) + delivery fee
+--   minus rider cost (cost_rider_by_hour.csv, by order hour IST)
+--   minus packaging Rs 7/order
+--   night orders additionally bear the night store cost:
+--     Rs 2,300 x 16 night-enabled stores x 56 nights since launch
+--     = Rs 2,060,800, spread over the night orders of each city
+--     (store-nights with zero orders still accrue cost, by design).
+CREATE OR REPLACE TABLE night_orders_since_launch AS
+SELECT * FROM orders_costed WHERE is_night AND since_launch;
+
+CREATE OR REPLACE TABLE city_night_alloc AS
+SELECT c.city,
+       s.total_night_store_cost / no.night_orders AS store_cost_per_night_order
+FROM (SELECT DISTINCT city FROM store_night_costs) c
+JOIN store_cost_by_city s USING (city)
+JOIN (SELECT city_std AS city, count(*) AS night_orders
+      FROM night_orders_since_launch GROUP BY 1) no USING (city);
+
+WITH margins AS (
+  SELECT CASE WHEN o.is_night THEN 'Night' ELSE 'Day' END AS band,
+         o.order_id, o.city_std AS city, o.gmv, o.discount, o.delivery_fee,
+         o.net_revenue_before_costs, o.rider_cost_per_order, o.packaging_cost,
+         CASE WHEN o.is_night THEN COALESCE(a.store_cost_per_night_order, 0) ELSE 0 END AS store_cost_alloc
+  FROM orders_costed o
+  LEFT JOIN city_night_alloc a ON a.city = o.city_std
+  WHERE o.since_launch
+)
+SELECT band,
+       count(*) AS orders,
+       round(sum(net_revenue_before_costs), 0) AS total_net_revenue,
+       round(sum(rider_cost_per_order), 0) AS total_rider_cost,
+       round(sum(packaging_cost), 0) AS total_packaging_cost,
+       round(sum(store_cost_alloc), 0) AS total_night_store_cost,
+       round(sum(net_revenue_before_costs - rider_cost_per_order - packaging_cost - store_cost_alloc), 0) AS total_contribution_margin,
+       round(avg(net_revenue_before_costs - rider_cost_per_order - packaging_cost - store_cost_alloc), 2) AS contribution_margin_per_order
+FROM margins
+GROUP BY 1 ORDER BY 1;
+"
+7,City with lowest night contribution margin per order,"city=Hyderabad, contribution_margin_per_night_order=-52.14 | city=Gurugram, contribution_margin_per_night_order=-50.65 | city=Mumbai, contribution_margin_per_night_order=-9.41 | city=Bengaluru, contribution_margin_per_night_order=-1.77",sql/q07_worst_city_night_margin.sql,"-- Q7: City with the most negative contribution margin per night order (since launch).
+WITH margins AS (
+  SELECT o.city_std AS city, o.order_id,
+         o.net_revenue_before_costs - o.rider_cost_per_order - o.packaging_cost
+           - a.store_cost_per_night_order AS margin
+  FROM night_orders_since_launch o
+  JOIN city_night_alloc a ON a.city = o.city_std
+)
+SELECT city, count(*) AS night_orders,
+       round(avg(margin), 2) AS contribution_margin_per_night_order
+FROM margins GROUP BY 1 ORDER BY 3 ASC;
+"
+8,Night repeat rate since launch,"night_repeat_rate_pct=85.72, customers_with_night_order=8,968.00",sql/q08_night_repeat_rate.sql,"-- Q8: Night repeat rate — of customers with >=1 night order since launch, % placed >=2.
+WITH per_cust AS (
+  SELECT customer_id, count(*) AS night_orders
+  FROM orders_delivered
+  WHERE since_launch AND is_night
+  GROUP BY 1
+)
+SELECT count(*) AS customers_with_night_order,
+       round(100.0 * sum(CASE WHEN night_orders >= 2 THEN 1 ELSE 0 END) / count(*), 2) AS night_repeat_rate_pct,
+       round(avg(night_orders), 2) AS avg_night_orders_per_night_customer
+FROM per_cust;
+"
+9,"Refund rate, night and day since launch","band=Day, refund_rate_pct=1.81 | band=Night, refund_rate_pct=2.72",sql/q09_refund_rate.sql,"-- Q9: Refund rate (refunded GMV as % of GMV) for night and day since launch.
+-- Refund amounts are attributed to the band of the original delivered order.
+WITH base AS (
+  SELECT CASE WHEN is_night THEN 'Night' ELSE 'Day' END AS band, sum(gmv) AS gmv
+  FROM orders_delivered WHERE since_launch GROUP BY 1
+),
+ref AS (
+  SELECT CASE WHEN o.is_night THEN 'Night' ELSE 'Day' END AS band,
+         -sum(r.refunded_gmv) AS refunded_gmv  -- refund rows are negative; amount refunded as positive
+  FROM refunds r JOIN orders_delivered o ON o.order_id = r.orig_order_id
+  WHERE o.since_launch GROUP BY 1
+)
+SELECT b.band, round(b.gmv, 0) AS gmv, round(coalesce(r.refunded_gmv, 0), 0) AS refunded_gmv,
+       round(100.0 * coalesce(r.refunded_gmv, 0) / b.gmv, 2) AS refund_rate_pct
+FROM base b LEFT JOIN ref r USING (band) ORDER BY 1;
+"
+10,Duplicate order rows removed,"duplicate_rows_removed=3,702",sql/q10_duplicates_removed.sql,"-- Q10: How many duplicate order rows were removed?
+-- 3,702 order_ids carry exactly two rows (exact copies + cross-system double-logs);
+-- one row per id is kept, so 3,702 rows are removed.
+SELECT (SELECT count(*) FROM raw_orders) - (SELECT count(DISTINCT order_id) FROM raw_orders)
+       AS duplicate_rows_removed,
+       (SELECT count(*) FROM (SELECT order_id FROM raw_orders GROUP BY 1 HAVING count(*) > 1))
+       AS order_ids_duplicated;
+"
+11,Raw rows stamped in UTC,"utc_rows=102,224",sql/q11_utc_rows.sql,"-- Q11: How many RAW rows have timestamps stamped in UTC?
+-- UTC rows come from source_system='legacy_pos' and carry a trailing 'Z' in created_at.
+SELECT count(*) AS utc_rows
+FROM raw_orders
+WHERE ends_with(created_at, 'Z');
+"
+12,Night orders per assigned user and lift,"experiment_group=control, assigned_users=20,902, night_orders=13,589.0000, night_orders_per_user=0.6501, lift_pct=14.8500 | experiment_group=free_delivery, assigned_users=21,098, night_orders=15,754.0000, night_orders_per_user=0.7467, lift_pct=14.8500",sql/q12_night_orders_per_user.sql,"-- Q12: Intention-to-treat night orders per assigned user and relative lift.
+-- Include assigned users with zero orders.
+WITH per_user AS (
+  SELECT e.customer_id, e.experiment_group,
+         count(o.order_id) FILTER (WHERE o.is_night) AS night_orders
+  FROM experiment e
+  LEFT JOIN orders_delivered o
+    ON o.customer_id = e.customer_id AND o.since_launch
+  GROUP BY 1, 2
+), rates AS (
+  SELECT experiment_group, count(*) AS assigned_users,
+         sum(night_orders) AS night_orders,
+         avg(night_orders) AS orders_per_user
+  FROM per_user GROUP BY 1
+)
+SELECT experiment_group, assigned_users, night_orders,
+       round(orders_per_user, 4) AS night_orders_per_user,
+       round(100 * (max(orders_per_user) FILTER (WHERE experiment_group = 'free_delivery')
+                    OVER () /
+                    nullif(max(orders_per_user) FILTER (WHERE experiment_group = 'control')
+                    OVER (), 0) - 1), 2) AS lift_pct
+FROM rates ORDER BY experiment_group;
+"

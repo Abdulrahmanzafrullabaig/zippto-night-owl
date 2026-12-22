@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zippto Night Owl — Night delivery decision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Outfit:wght@380;460;560;680&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#e7edf6; --muted:#93a3b8; --faint:#6d7e96;
+  --bg:#070c14; --card:#101826; --card2:#162033;
+  --line:rgba(232,214,176,.14);
+  --paper:#f4efe4; --paper-ink:#1a2433; --paper-muted:#5c6b7e;
+  --gold:#e4b15a; --gold-2:#f3d7a1;
+  --rose:#e06b7a; --mint:#3cbe9a; --sky:#7eb6e0;
+  --shadow:0 18px 50px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink);
+  font-family:Outfit, "Segoe UI", system-ui, sans-serif;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(228,177,90,.16), transparent 60%),
+    radial-gradient(800px 480px at 100% 0%, rgba(224,107,122,.12), transparent 55%),
+    var(--bg);
+  line-height:1.5;
+}
+a{color:var(--gold-2); text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1180px; margin:0 auto; padding:22px 20px 64px}
+.topbar{
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding-bottom:18px; border-bottom:1px solid var(--line); margin-bottom:28px;
+}
+.brand{display:flex; align-items:center; gap:10px; font-weight:680; letter-spacing:.02em}
+.mark{
+  width:28px; height:28px; border-radius:50%;
+  background:conic-gradient(from 210deg, #e4b15a, #e06b7a 40%, #1c2c44 40%, #1c2c44 78%, #3cbe9a 78%);
+  box-shadow:0 0 0 3px rgba(228,177,90,.15);
+}
+.nav{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.78rem; color:var(--muted)}
+.nav a{color:var(--muted); letter-spacing:.04em; text-transform:uppercase; font-weight:560}
+.nav a:hover{color:var(--gold-2); text-decoration:none}
+
+.hero{display:grid; grid-template-columns:1.4fr .8fr; gap:28px; align-items:end; margin-bottom:22px}
+@media (max-width:860px){.hero{grid-template-columns:1fr}}
+.kicker{font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); font-weight:680; margin:0 0 10px}
+h1{
+  font-family:Fraunces, Georgia, serif; font-weight:520; font-size:clamp(2.1rem, 4.6vw, 3.45rem);
+  line-height:1.05; letter-spacing:-.03em; margin:0 0 14px; color:#f7f3ea;
+}
+h1 em{font-style:italic; color:var(--rose)}
+.lede{margin:0; max-width:62ch; color:#c5d0de; font-size:1.02rem}
+.decision{
+  background:linear-gradient(180deg, #1a2436, #121b2b);
+  border:1px solid var(--line); border-radius:18px; padding:18px 18px 14px;
+  box-shadow:var(--shadow);
+}
+.decision .tag{
+  display:inline-block; background:var(--gold); color:#1a1408;
+  font-size:.68rem; font-weight:680; letter-spacing:.08em; text-transform:uppercase;
+  border-radius:999px; padding:3px 9px; margin-bottom:8px;
+}
+.decision h2{font-family:Fraunces, Georgia, serif; font-size:1.25rem; font-weight:520; margin:0 0 8px; line-height:1.25; color:#f7f3ea}
+.decision ul{margin:0; padding:0; list-style:none}
+.decision li{font-size:.86rem; color:#d5deea; padding:5px 0; border-top:1px solid rgba(255,255,255,.06)}
+.decision li b{color:var(--gold-2); font-weight:680}
+
+.reqs{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 22px}
+.reqs a{
+  border:1px solid var(--line); border-radius:999px; padding:5px 11px;
+  font-size:.72rem; color:#d7c7a4; letter-spacing:.03em; background:rgba(228,177,90,.06);
+}
+.reqs a:hover{background:rgba(228,177,90,.16); text-decoration:none}
+
+.panel{
+  background:var(--card); border:1px solid var(--line); border-radius:18px;
+  padding:18px 18px 16px; margin-bottom:16px;
+}
+.panel h2, .paper h2, .chartbox h3{
+  font-family:Fraunces, Georgia, serif; font-weight:520; letter-spacing:-.02em;
+}
+.panel h2{margin:0 0 4px; font-size:1.35rem; color:#f4efe6}
+.sub{color:var(--muted); font-size:.82rem; margin:0 0 14px}
+.filters{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px}
+@media (max-width:800px){.filters{grid-template-columns:1fr 1fr}}
+.filters label{display:block; font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin-bottom:6px}
+select, input{
+  width:100%; padding:10px 12px; border-radius:10px;
+  border:1px solid rgba(255,255,255,.1); background:#0c1422; color:var(--ink);
+  font-family:inherit; font-size:.92rem;
+}
+select:focus, input:focus{outline:2px solid rgba(228,177,90,.45); border-color:transparent}
+
+.kpis{display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:10px}
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{
+  background:var(--card2); border-radius:14px; padding:12px 12px 11px;
+  border:1px solid rgba(255,255,255,.05); min-height:86px;
+}
+.kpi .v{
+  font-family:Fraunces, Georgia, serif; font-size:1.28rem; font-weight:520;
+  font-variant-numeric:tabular-nums; letter-spacing:-.02em; color:#f7f3ea; line-height:1.15;
+}
+.kpi .l{margin-top:6px; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; color:var(--faint)}
+.kpi.bad{background:linear-gradient(180deg, rgba(224,107,122,.18), #162033)}
+.kpi.bad .v{color:#ffb3bc}
+.kpi.good .v{color:#8ee0c8}
+
+.evidence{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+@media (max-width:860px){.evidence{grid-template-columns:1fr}}
+.ev{
+  background:#0d1522; border-radius:14px; padding:14px 14px 12px;
+  border-top:3px solid var(--gold);
+}
+.ev .n{font-size:.68rem; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); font-weight:680}
+.ev h3{margin:6px 0; font-size:1.02rem; font-family:Fraunces, Georgia, serif; font-weight:520; color:#f7f3ea}
+.ev p{margin:0; color:#c5d0de; font-size:.86rem}
+
+.charts{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px}
+@media (max-width:860px){.charts{grid-template-columns:1fr}}
+.chartbox{
+  background:var(--paper); color:var(--paper-ink); border-radius:18px; padding:16px 16px 12px;
+}
+.chartbox h3{margin:0; font-size:1.05rem; color:var(--paper-ink)}
+.chartbox .cap{color:var(--paper-muted); font-size:.75rem; margin:2px 0 10px}
+svg{width:100%; height:auto; display:block}
+.paper{
+  background:var(--paper); color:var(--paper-ink); border-radius:18px;
+  padding:18px; margin-bottom:16px;
+}
+.paper h2{margin:0 0 4px; font-size:1.35rem}
+.paper .sub{color:var(--paper-muted)}
+.tblwrap{overflow-x:auto; border-radius:12px; border:1px solid #e3d9c6}
+table{border-collapse:collapse; width:100%; font-size:.8rem; min-width:640px}
+th{
+  background:#1c2838; color:#f4efe4; padding:9px 10px; text-align:left;
+  font-weight:560; letter-spacing:.03em; white-space:nowrap;
+}
+td{padding:8px 10px; border-top:1px solid #eadfcd; white-space:nowrap; font-variant-numeric:tabular-nums}
+table.prose td{white-space:normal; vertical-align:top; line-height:1.45}
+tr:nth-child(even) td{background:#faf6ee}
+td.num, th.num{text-align:right}
+td.neg{color:#9d3458; font-weight:680}
+td.pos{color:#0f6b5c; font-weight:680}
+.sql{color:var(--paper-muted); font-size:.75rem}
+
+.split{display:grid; grid-template-columns:1.05fr .95fr; gap:14px; margin-bottom:16px}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+.steps{display:flex; flex-direction:column; gap:8px}
+.step{
+  display:grid; grid-template-columns:1.4fr auto; gap:8px; align-items:center;
+  background:#fffdf8; border:1px solid #eadfcd; border-radius:12px; padding:8px 12px;
+}
+.step b{font-variant-numeric:tabular-nums}
+.step.out{background:#1c2838; color:#f7f3ea; border-color:#1c2838}
+.step .hint{display:block; color:var(--paper-muted); font-size:.72rem; font-weight:380}
+.step.out .hint{color:#b7c3d4}
+.meter-row{display:grid; grid-template-columns:108px 1fr 78px; gap:8px; align-items:center; margin:8px 0}
+.meter-track{height:10px; background:#efe6d6; border-radius:99px; overflow:hidden}
+.meter-fill{height:100%; background:linear-gradient(90deg, #e06b7a, #c4475c); border-radius:99px}
+.meter-val{text-align:right; font-variant-numeric:tabular-nums; font-weight:680; color:#9d3458; font-size:.86rem}
+.meter-name{font-size:.86rem}
+
+.note{
+  background:#fffdf8; border-left:3px solid #e4b15a; border-radius:10px;
+  padding:10px 12px; font-size:.82rem; color:var(--paper-ink); margin-top:12px;
+}
+.expgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px}
+@media (max-width:800px){.expgrid{grid-template-columns:1fr 1fr}}
+.mini{background:#fffdf8; border:1px solid #eadfcd; border-radius:12px; padding:12px; text-align:center}
+.mini .v{font-family:Fraunces, Georgia, serif; font-size:1.2rem; font-weight:520}
+.mini .l{font-size:.72rem; color:var(--paper-muted)}
+
+.memo-grid{display:grid; grid-template-columns:1.2fr .8fr; gap:16px}
+@media (max-width:860px){.memo-grid{grid-template-columns:1fr}}
+.risk{background:#fff6f4; border-radius:12px; padding:12px 14px; border:1px solid #f0d2cc}
+.risk h3{margin:0 0 6px; font-size:.95rem}
+.risk li{margin:4px 0; font-size:.84rem}
+
+.judge{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px}
+@media (max-width:860px){.judge{grid-template-columns:1fr}}
+.jcard{background:#fffdf8; border:1px solid #eadfcd; border-radius:14px; padding:14px}
+.jcard.bad{border-top:3px solid #e06b7a}
+.jcard h3{margin:4px 0 8px; font-size:1rem}
+.jcard p{margin:0; font-size:.84rem; color:#314156}
+.jlabel{font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:#8a6a32; font-weight:680}
+
+.chatlog{max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:10px}
+.msg{border-radius:12px; padding:8px 12px; font-size:.86rem; max-width:88%}
+.msg.user{background:#1c2838; color:#f4efe4; align-self:flex-end}
+.msg.bot{background:#fffdf8; border:1px solid #eadfcd; align-self:flex-start}
+.chatrow{display:flex; gap:8px}
+.chatrow button{
+  background:#1c2838; color:#f4efe4; border:0; border-radius:10px; padding:0 16px;
+  font-family:inherit; font-weight:560; cursor:pointer;
+}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+.chip{
+  background:#fff; border:1px solid #e3d9c6; border-radius:999px; padding:5px 11px;
+  font-size:.74rem; color:#5c6b7e; cursor:pointer;
+}
+.chip:hover{border-color:#1c2838; color:#1c2838}
+footer{color:var(--faint); font-size:.75rem; text-align:center; padding:8px 0 0}
+.scope{color:var(--gold-2); font-weight:460}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span> Zippto Night Owl</div>
+    <nav class="nav">
+      <a href="#filters">Explore</a>
+      <a href="#decision">Decision</a>
+      <a href="#economics">Margin</a>
+      <a href="#answers">12 answers</a>
+      <a href="#quality">Cleaning</a>
+      <a href="#experiment">Experiment</a>
+      <a href="#memo">CFO memo</a>
+      <a href="#ask">Ask</a>
+    </nav>
+  </div>
+
+  <header class="hero">
+    <div>
+      <p class="kicker">India AI Open · Round 2 · 28 Sep – 22 Nov 2026</p>
+      <h1>Nights lose <em>₹21.52</em> an order. Two cities do not have to.</h1>
+      <p class="lede">Eight weeks of midnight-to-4 AM delivery, 316,981 cleaned delivered orders, and a 42,000-user fee waiver. Growth is right that nights build a habit. The CFO is right that the current shape burns cash. The fix is geographic, not a shutdown.</p>
+    </div>
+    <aside class="decision">
+      <span class="tag">Recommendation</span>
+      <h2>Keep Bengaluru and Mumbai. Pause Hyderabad and Gurugram. End the waiver.</h2>
+      <ul>
+        <li>At the ₹25 fee, Bengaluru is <b>+₹10.67</b> and Mumbai <b>+₹4.52</b> per night order.</li>
+        <li>Hyderabad <b>−₹52.14</b> and Gurugram <b>−₹50.65</b> are scale problems, not fee problems.</li>
+        <li>Re-test a smaller waiver in six weeks. The +14.9% lift has already decayed to zero.</li>
+      </ul>
+    </aside>
+  </header>
+
+  <div class="reqs">
+    <a href="#quality">M1 Data quality</a>
+    <a href="#economics">M2 Unit economics</a>
+    <a href="#answers">M3 Twelve questions</a>
+    <a href="#experiment">M4 Experiment</a>
+    <a href="#filters">M5 Filters &amp; drill-down</a>
+    <a href="#memo">M6 CFO memo</a>
+    <a href="#judgment">M7 AI judgment</a>
+    <a href="#bonus">Bonus forecast &amp; habit</a>
+  </div>
+
+  <section class="panel" id="filters">
+    <h2>Live view</h2>
+    <p class="sub">Orders, GMV, AOV, margin per order, night share, on-time and refund rate recompute from the same order cube. Repeat rate stays a customer-level metric and is called out under the drill-down.</p>
+    <div class="filters">
+      <div><label>City</label><select id="fCity"><option value="ALL">All cities</option></select></div>
+      <div><label>Hour band</label><select id="fBand">
+        <option value="ALL">All hours</option>
+        <option value="Night">Night · 00:00–04:00 IST</option>
+        <option value="Day">Day · everything else</option>
+      </select></div>
+      <div><label>Week</label><select id="fWeek">
+        <option value="ALL">All 16 weeks</option>
+        <option value="LAUNCH" selected>Since launch (week 9+)</option>
+      </select></div>
+      <div><label>Experiment</label><select id="fGroup">
+        <option value="ALL">All users</option>
+        <option value="free_delivery">Free delivery</option>
+        <option value="control">Control</option>
+      </select></div>
+    </div>
+  </section>
+
+  <section class="panel" id="metrics">
+    <h2>Key metrics <span id="scopeLabel" class="scope"></span></h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="panel" id="decision">
+    <h2>Three pieces of evidence</h2>
+    <p class="sub">What the walkthrough should be able to defend without opening the PDF.</p>
+    <div class="evidence">
+      <article class="ev">
+        <div class="n">01 · Store cost, not baskets</div>
+        <h3>Variable night margin is +₹48.71. The store bill flips it negative.</h3>
+        <p>Net revenue ₹113.71 − rider ₹58 − packaging ₹7 = ₹48.71 before stores. Sixteen stores × 56 nights × ₹2,300 = ₹20.61 lakh, or ₹70.23 per night order. Contribution margin is −₹21.52. Day orders, which do not carry that bill, make +₹97.17.</p>
+      </article>
+      <article class="ev">
+        <div class="n">02 · The waiver bought frequency, then faded</div>
+        <h3>+14.85% night orders per user. Conversion did not move.</h3>
+        <p>Free delivery 0.7467 vs control 0.6501 (95% CI +10.2% to +19.9%, p &lt; 0.001). First-night conversion 21.53% vs 21.18% (p = 0.38). Weekly lift fell from +36.6% in week 9 to −0.03% in week 16. The ₹3.94 lakh fee giveaway lost ₹2.63 lakh of variable margin.</p>
+      </article>
+      <article class="ev">
+        <div class="n">03 · Habit is real, and it is incremental</div>
+        <h3>85.72% of night customers came back. Day demand did not shrink.</h3>
+        <p>7,687 of 8,968 night customers placed two or more night orders. Difference-in-differences on day orders is −0.053 per user (p = 0.089). Night users added about 3.27 night orders each. Nights are new demand, not stolen lunch slots.</p>
+      </article>
+    </div>
+  </section>
+
+  <div class="charts">
+    <div class="chartbox"><h3>Weekly orders</h3><div class="cap">Night starts in week 9. Rose is 00:00–04:00; blue is the rest of the day.</div><div id="chWeekly"></div></div>
+    <div class="chartbox"><h3>Hour of day, since launch</h3><div class="cap">Bars are orders. The line is contribution margin per order. Hours 4 and 5 have no delivered orders.</div><div id="chHourly"></div></div>
+    <div class="chartbox"><h3>Margin per order by city</h3><div class="cap">Night carries the allocated store cost. Day does not. Shoulder hours are inside Day.</div><div id="chCityBand"></div></div>
+    <div class="chartbox" id="experiment"><h3>Experiment, night orders per user</h3><div class="cap">Free delivery vs control. Lift decays from +36.6% in week 9 to −0.03% in week 16.</div><div id="chExp"></div></div>
+    <div class="chartbox" id="bonus"><h3>Next four weeks of night demand</h3><div class="cap">Weekday-adjusted trend, 23 Nov – 20 Dec 2026. About 13,685 night orders, 80% band.</div><div id="chForecast"></div></div>
+    <div class="chartbox"><h3>Night repeat by city</h3><div class="cap">Share of since-launch night customers who placed two or more night orders.</div><div id="chRepeat"></div></div>
+  </div>
+
+  <section class="paper" id="drill">
+    <h2>Drill-down</h2>
+    <p class="sub">Same cube as the metrics above. Net GMV is gross GMV minus refunds. Margin components stay additive inside a filter.</p>
+    <div class="tblwrap"><table id="drill"><thead><tr>
+      <th>City</th><th>Band</th><th class="num">Orders</th><th class="num">GMV</th><th class="num">AOV</th>
+      <th class="num">Net GMV</th><th class="num">Refunds</th><th class="num">On-time</th>
+      <th class="num">Margin</th><th class="num">Margin / order</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="note">Repeat is not additive across filters. Since launch, night repeat is <b>85.72%</b> (7,687 of 8,968). By city: Bengaluru 85.9%, Mumbai 86.0%, Gurugram 85.9%, Hyderabad 84.7%.</div>
+  </section>
+
+  <section class="split" id="economics">
+    <div class="paper">
+      <h2>How a night order makes −₹21.52</h2>
+      <p class="sub">Cost-sheet build-up on cleaned, delivered night orders since launch. Store-nights with no orders still accrue ₹2,300; in this data every service night had orders.</p>
+      <div class="steps">
+        <div class="step"><span>Net revenue after discounts <span class="hint">22% × (GMV − discount) + delivery fee</span></span><b>₹113.71</b></div>
+        <div class="step"><span>Rider, 00:00–03:59 <span class="hint">₹42 on the 22:00–23:59 shoulder, ₹34 in the day</span></span><b>− ₹58.00</b></div>
+        <div class="step"><span>Packaging <span class="hint">flat, every order</span></span><b>− ₹7.00</b></div>
+        <div class="step"><span>Variable contribution <span class="hint">positive before the dark-store bill</span></span><b>+ ₹48.71</b></div>
+        <div class="step"><span>Night store cost <span class="hint">₹2,300 × 16 stores × 56 nights = ₹20,60,800 ÷ 29,343 orders</span></span><b>− ₹70.23</b></div>
+        <div class="step out"><span>Contribution margin <span class="hint">Day comparison: +₹97.17. After refunds, night is −₹34.44.</span></span><b>− ₹21.52</b></div>
+      </div>
+    </div>
+    <div class="paper">
+      <h2>Which city is underwater</h2>
+      <p class="sub">Same ₹5.15 lakh store bill in each city. Hyderabad spreads it over the fewest night orders.</p>
+      <div id="cityMeters"></div>
+      <div class="note">At a ₹25 fee the breakeven is 37.1 orders per store-night. Bengaluru runs 45.0 and Mumbai 40.1. Gurugram 23.4 and Hyderabad 22.6 stay short even after the waiver ends. Question 7: Hyderabad, −₹52.14 per night order.</div>
+    </div>
+  </section>
+
+  <section class="paper" id="answers">
+    <h2>The 12 answers</h2>
+    <p class="sub">Cleaned, delivered orders. Night is 00:00–04:00 IST. Since launch is on or after 28 September 2026, 00:00 IST. Each query is in <span class="sql">sql/</span>.</p>
+    <div class="tblwrap"><table class="prose">
+      <thead><tr><th>#</th><th>Question</th><th>Answer</th><th>Query</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Delivered orders after cleaning</td><td>316,981</td><td class="sql">q01</td></tr>
+        <tr><td>2</td><td>Net GMV by city since launch</td><td>Bengaluru ₹3.21 cr · Mumbai ₹2.92 cr · Gurugram ₹1.70 cr · Hyderabad ₹1.68 cr</td><td class="sql">q02</td></tr>
+        <tr><td>3</td><td>Night share since launch</td><td>16.89% (29,343 of 173,726)</td><td class="sql">q03</td></tr>
+        <tr><td>4</td><td>AOV, night vs day</td><td>Night ₹475.08 · Day ₹575.30</td><td class="sql">q04</td></tr>
+        <tr><td>5</td><td>On-time %</td><td>Night 80.31% (15 min) · Day 66.58% (10 min)</td><td class="sql">q05</td></tr>
+        <tr><td>6</td><td>Contribution margin / order</td><td class="neg">Night −₹21.52</td><td class="sql">q06</td></tr>
+        <tr><td>7</td><td>Most negative night margin</td><td class="neg">Hyderabad −₹52.14</td><td class="sql">q07</td></tr>
+        <tr><td>8</td><td>Night repeat rate</td><td>85.72% (7,687 of 8,968)</td><td class="sql">q08</td></tr>
+        <tr><td>9</td><td>Refund rate</td><td>Night 2.72% · Day 1.81%</td><td class="sql">q09</td></tr>
+        <tr><td>10</td><td>Duplicate rows removed</td><td>3,702</td><td class="sql">q10</td></tr>
+        <tr><td>11</td><td>Raw rows stamped UTC</td><td>102,224</td><td class="sql">q11</td></tr>
+        <tr><td>12</td><td>Night orders / user and lift</td><td>0.7467 vs 0.6501 · +14.85%</td><td class="sql">q12</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note">Day margin on question 6 is +₹97.17. The full ranked city margins and the rupee-exact net GMV sit in <b>data/answer_table.csv</b>. SQL is DuckDB and expects <span class="sql">sql/00_cleaning.sql</span> first.</div>
+  </section>
+
+  <section class="paper" id="quality">
+    <h2>What was wrong with the raw file</h2>
+    <p class="sub">340,249 rows in, 316,981 delivered orders out. The identity is 340,249 − 3,702 − 900 − 10,005 − 8,661 = 316,981.</p>
+    <div class="tblwrap"><table class="prose">
+      <thead><tr><th>Issue</th><th class="num">Rows</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Duplicate order rows</td><td class="num">3,702</td><td>Keep one row per id. Prefer the native-IST app row. 1,133 exact copies, 1,022 spelling or case variants, 1,547 app/legacy_pos pairs.</td></tr>
+        <tr><td>Timestamps in UTC</td><td class="num">102,224</td><td>legacy_pos rows end in Z. Add 5h 30m before the midnight window. Banding the raw strings moves 12,071 post-launch orders across 00:00–04:00.</td></tr>
+        <tr><td>City spellings</td><td class="num">13 → 4</td><td>Trim, case-fold, alias Bombay/Mumbai, Bangalore/BLR/Bengaluru, Gurgaon/Gurugram, Hyd/Hyderabad.</td></tr>
+        <tr><td>Refunds as negative rows</td><td class="num">10,005</td><td>Ids ending in -R. Stamp is the original time plus 6 hours, so they inherit the original order’s city, band and week. 66 are full-amount.</td></tr>
+        <tr><td>Test orders</td><td class="num">900</td><td>One QA customer, T-prefixed ids, absent from customers and the experiment. Dropped.</td></tr>
+        <tr><td>Cancellations</td><td class="num">8,661</td><td>Out of the delivered base. Kept only as context for pre-launch demand.</td></tr>
+        <tr><td>Pre-launch “night demand”</td><td class="num">1,461</td><td>Every 00:00–04:00 row before launch is a refund artefact. There was no organic night book.</td></tr>
+        <tr><td>Week numbering</td><td class="num">17 → 16</td><td>Float division date_diff/7 rounded into a fake week 17 and mixed pre/post days into week 9. Integer weeks, Monday 3 Aug through Sunday 22 Nov.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="paper" id="experiment-readout">
+    <h2>Experiment readout</h2>
+    <p class="sub">42,000 users randomised on 28 Sep 2026. Pre-launch orders per user 3.414 vs 3.408 (SMD −0.002), AOV SMD +0.014, city mix χ² p = 0.49, account age 256.6 vs 253.6 days.</p>
+    <div class="expgrid" id="expCards"></div>
+    <div class="note"><b>Where the lift lives.</b> Frequency among people who already order at night: 3.47 vs 3.07 (p &lt; 0.001). Night AOV is unchanged (₹473.9 vs ₹474.3, p = 0.88). Margin per assigned user is −₹24.6 free vs −₹5.4 control. A result this clean can still be wrong if week 9’s novelty is the whole effect, if snoopers saw the other arm, or if eight weeks of one season do not repeat. The decay to −0.03% by week 16 is the check that keeps the +14.9% from being a strategy.</div>
+  </section>
+
+  <section class="paper" id="memo">
+    <h2>CFO memo</h2>
+    <p class="sub">One page. Decision, evidence, risks.</p>
+    <div class="memo-grid">
+      <div>
+        <p>Do not turn the night service off. Do not keep paying for it in the shape it has now.</p>
+        <p>Keep the 00:00–04:00 window in Bengaluru and Mumbai and charge the control fee of ₹25. Those two cities already clear the 37.1 orders-per-store-night breakeven, worth about ₹1.07 lakh and ₹0.41 lakh over eight weeks at that fee. Pause Hyderabad and Gurugram. They are 37–39% short of breakeven and together burn on the order of ₹3.9 lakh per eight weeks. End the free-delivery waiver everywhere. It raised orders per user 14.85% by making existing night customers order more often, then that gap closed. It did not create new night customers, and it cost ₹2.63 lakh of variable margin.</p>
+        <p>Re-open a fee test in six weeks, after the novelty has washed out, and only in a city that is already above the store-night breakeven. The habit argument survives: 85.72% repeat, and day orders did not fall. The cash argument also survives: the habit is being rented with a ₹20.61 lakh fixed bill and a fee of zero.</p>
+      </div>
+      <div class="risk">
+        <h3>What could make this wrong</h3>
+        <ul>
+          <li>One season, eight weeks. December night demand may not match the forecast of ~489 orders a day.</li>
+          <li>Users are the unit. Households that share an account would tighten the confidence interval less than the bootstrap implies.</li>
+          <li>If the ₹25 fee itself cuts Bengaluru or Mumbai below 37 orders per store-night, those cities flip negative. Watch the first two weeks after the waiver ends.</li>
+          <li>Pausing two cities gives up the 85% repeat cohort there. A relaunch later pays the novelty cost again.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="paper" id="judgment">
+    <h2>Where the model helped, and where it was wrong</h2>
+    <p class="sub">Checked against the raw extract, not against the model’s own summary.</p>
+    <div class="judge">
+      <article class="jcard">
+        <div class="jlabel">Helped</div>
+        <h3>Triage and the tests</h3>
+        <p>Profiling 340k rows, the duplicate-pair structure, 13 city spellings and the legacy_pos UTC stamp. Bootstrap intervals, Welch tests and the weekly lift regression. Every answer was also written as runnable SQL.</p>
+      </article>
+      <article class="jcard">
+        <div class="jlabel">Checked</div>
+        <h3>Two routes, one identity</h3>
+        <p>Night orders in question 3 (29,343) equal the two experiment arms (15,754 + 13,589). Store cost sums to ₹20,60,800 = 16 × 56 × 2,300. Hand build-up 113.71 − 58 − 7 − 70.23 = −21.52. Cleaning identity holds to the row.</p>
+      </article>
+      <article class="jcard bad">
+        <div class="jlabel">Wrong, then caught</div>
+        <h3>Pre-launch nights were refunds</h3>
+        <p>The first pass treated ~28 pre-launch “night orders” a night as latent demand the launch had unlocked. A status-by-band check showed all 1,461 of those rows are refunds, stamped six hours after an evening order. The same check set the service length at 56 nights, not 57. Band a refund by its original order.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="paper" id="ask">
+    <h2>Ask the data</h2>
+    <p class="sub">Answers are the precomputed pipeline numbers, not a live model call. Try a chip or type a question.</p>
+    <div class="chatlog" id="chatlog"></div>
+    <div class="chatrow">
+      <input id="chatin" placeholder="Which city loses the most on a night order?" aria-label="Ask a question">
+      <button id="askbtn" type="button">Ask</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <footer>
+    340,249 raw rows → 316,981 delivered. Queries in sql/. Pipelines in analysis/. Answer key in data/answer_table.csv. Report in report/Zippto_Night_Owl_Report.pdf.
+  </footer>
+</div>
+
+<script>
+
+const DATA = {"cube": [{"w": 1, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3007, "gmv": 1722158.85, "netrev": 416524.79, "ref": 34754.79, "rider": 104750.0, "pack": 21049.0, "store": 0.0, "margin": 290725.79, "ontime": 2024, "cust": 2232}, {"w": 1, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3068, "gmv": 1789065.54, "netrev": 431789.49, "ref": 32182.93, "rider": 106752.0, "pack": 21476.0, "store": 0.0, "margin": 303561.49, "ontime": 2067, "cust": 2307}, {"w": 1, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1633, "gmv": 944472.07, "netrev": 227918.86, "ref": 19324.6, "rider": 57034.0, "pack": 11431.0, "store": 0.0, "margin": 159453.86, "ontime": 1085, "cust": 1243}, {"w": 1, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1592, "gmv": 914025.74, "netrev": 220830.77, "ref": 12439.05, "rider": 55416.0, "pack": 11144.0, "store": 0.0, "margin": 154270.77, "ontime": 1058, "cust": 1177}, {"w": 1, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1586, "gmv": 912517.2, "netrev": 220276.17, "ref": 18606.45, "rider": 55092.0, "pack": 11102.0, "store": 0.0, "margin": 154082.17, "ontime": 1056, "cust": 1172}, {"w": 1, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1559, "gmv": 878623.41, "netrev": 212805.31, "ref": 18213.69, "rider": 54326.0, "pack": 10913.0, "store": 0.0, "margin": 147566.31, "ontime": 1027, "cust": 1171}, {"w": 1, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2730, "gmv": 1563790.74, "netrev": 377784.69, "ref": 25469.99, "rider": 95204.0, "pack": 19110.0, "store": 0.0, "margin": 263470.69, "ontime": 1839, "cust": 2060}, {"w": 1, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2756, "gmv": 1607974.3, "netrev": 387711.43, "ref": 30858.11, "rider": 95888.0, "pack": 19292.0, "store": 0.0, "margin": 272531.43, "ontime": 1830, "cust": 2082}, {"w": 2, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2958, "gmv": 1702476.2, "netrev": 411241.61, "ref": 36640.56, "rider": 102772.0, "pack": 20706.0, "store": 0.0, "margin": 287763.61, "ontime": 1977, "cust": 2224}, {"w": 2, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3059, "gmv": 1771771.49, "netrev": 427092.35, "ref": 41306.2, "rider": 106710.0, "pack": 21413.0, "store": 0.0, "margin": 298969.35, "ontime": 2024, "cust": 2285}, {"w": 2, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1591, "gmv": 892681.44, "netrev": 216036.55, "ref": 15277.33, "rider": 55446.0, "pack": 11137.0, "store": 0.0, "margin": 149453.55, "ontime": 1075, "cust": 1185}, {"w": 2, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1582, "gmv": 918521.92, "netrev": 221565.56, "ref": 21537.72, "rider": 55116.0, "pack": 11074.0, "store": 0.0, "margin": 155375.56, "ontime": 1018, "cust": 1213}, {"w": 2, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1555, "gmv": 908875.47, "netrev": 219463.9, "ref": 13859.46, "rider": 54030.0, "pack": 10885.0, "store": 0.0, "margin": 154548.9, "ontime": 1063, "cust": 1194}, {"w": 2, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1652, "gmv": 954637.78, "netrev": 230609.18, "ref": 21504.67, "rider": 57464.0, "pack": 11564.0, "store": 0.0, "margin": 161581.18, "ontime": 1086, "cust": 1247}, {"w": 2, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2631, "gmv": 1534663.88, "netrev": 370555.56, "ref": 25332.41, "rider": 91518.0, "pack": 18417.0, "store": 0.0, "margin": 260620.56, "ontime": 1685, "cust": 2017}, {"w": 2, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2813, "gmv": 1580796.95, "netrev": 383126.29, "ref": 35101.86, "rider": 97970.0, "pack": 19691.0, "store": 0.0, "margin": 265465.29, "ontime": 1929, "cust": 2102}, {"w": 3, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3010, "gmv": 1762854.71, "netrev": 424993.64, "ref": 30983.37, "rider": 104812.0, "pack": 21070.0, "store": 0.0, "margin": 299111.64, "ontime": 1976, "cust": 2271}, {"w": 3, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3058, "gmv": 1746402.77, "netrev": 421937.56, "ref": 29044.74, "rider": 106388.0, "pack": 21406.0, "store": 0.0, "margin": 294143.56, "ontime": 2004, "cust": 2312}, {"w": 3, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1568, "gmv": 913175.16, "netrev": 220489.33, "ref": 14750.57, "rider": 54568.0, "pack": 10976.0, "store": 0.0, "margin": 154945.33, "ontime": 1060, "cust": 1189}, {"w": 3, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1649, "gmv": 952507.41, "netrev": 229449.87, "ref": 20071.29, "rider": 57322.0, "pack": 11543.0, "store": 0.0, "margin": 160584.87, "ontime": 1085, "cust": 1245}, {"w": 3, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1628, "gmv": 926478.86, "netrev": 223728.85, "ref": 14916.81, "rider": 56560.0, "pack": 11396.0, "store": 0.0, "margin": 155772.85, "ontime": 1112, "cust": 1205}, {"w": 3, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1579, "gmv": 905530.76, "netrev": 218538.3, "ref": 17018.1, "rider": 54878.0, "pack": 11053.0, "store": 0.0, "margin": 152607.3, "ontime": 1043, "cust": 1177}, {"w": 3, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2652, "gmv": 1547204.49, "netrev": 372857.8, "ref": 22316.85, "rider": 92248.0, "pack": 18564.0, "store": 0.0, "margin": 262045.8, "ontime": 1740, "cust": 2001}, {"w": 3, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2745, "gmv": 1582186.17, "netrev": 382330.88, "ref": 27431.3, "rider": 95546.0, "pack": 19215.0, "store": 0.0, "margin": 267569.88, "ontime": 1816, "cust": 2076}, {"w": 4, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3039, "gmv": 1753396.68, "netrev": 423145.05, "ref": 33808.36, "rider": 105750.0, "pack": 21273.0, "store": 0.0, "margin": 296122.05, "ontime": 2021, "cust": 2339}, {"w": 4, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3117, "gmv": 1783605.47, "netrev": 431370.97, "ref": 32263.74, "rider": 108250.0, "pack": 21819.0, "store": 0.0, "margin": 301301.97, "ontime": 2034, "cust": 2324}, {"w": 4, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1611, "gmv": 924417.95, "netrev": 223515.8, "ref": 14489.92, "rider": 56102.0, "pack": 11277.0, "store": 0.0, "margin": 156136.8, "ontime": 1116, "cust": 1199}, {"w": 4, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1561, "gmv": 908780.65, "netrev": 219252.81, "ref": 14316.42, "rider": 54234.0, "pack": 10927.0, "store": 0.0, "margin": 154091.81, "ontime": 1039, "cust": 1200}, {"w": 4, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1617, "gmv": 913481.34, "netrev": 220713.61, "ref": 13346.65, "rider": 56274.0, "pack": 11319.0, "store": 0.0, "margin": 153120.61, "ontime": 1041, "cust": 1201}, {"w": 4, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1600, "gmv": 914164.55, "netrev": 221096.15, "ref": 16644.51, "rider": 55592.0, "pack": 11200.0, "store": 0.0, "margin": 154304.15, "ontime": 1084, "cust": 1182}, {"w": 4, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2699, "gmv": 1541054.93, "netrev": 372677.99, "ref": 29349.4, "rider": 93806.0, "pack": 18893.0, "store": 0.0, "margin": 259978.99, "ontime": 1829, "cust": 2010}, {"w": 4, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2749, "gmv": 1587311.14, "netrev": 383393.43, "ref": 31174.28, "rider": 95610.0, "pack": 19243.0, "store": 0.0, "margin": 268540.43, "ontime": 1844, "cust": 2040}, {"w": 5, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2934, "gmv": 1694141.18, "netrev": 409316.89, "ref": 30209.49, "rider": 102300.0, "pack": 20538.0, "store": 0.0, "margin": 286478.89, "ontime": 1999, "cust": 2255}, {"w": 5, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3091, "gmv": 1757625.62, "netrev": 424941.56, "ref": 32639.24, "rider": 107526.0, "pack": 21637.0, "store": 0.0, "margin": 295778.56, "ontime": 2046, "cust": 2313}, {"w": 5, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1634, "gmv": 966874.72, "netrev": 232905.78, "ref": 19130.22, "rider": 56940.0, "pack": 11438.0, "store": 0.0, "margin": 164527.78, "ontime": 1054, "cust": 1233}, {"w": 5, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1607, "gmv": 927653.29, "netrev": 224102.4, "ref": 13763.96, "rider": 55870.0, "pack": 11249.0, "store": 0.0, "margin": 156983.4, "ontime": 1054, "cust": 1219}, {"w": 5, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1652, "gmv": 956929.29, "netrev": 231200.76, "ref": 14798.17, "rider": 57472.0, "pack": 11564.0, "store": 0.0, "margin": 162164.76, "ontime": 1082, "cust": 1208}, {"w": 5, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1572, "gmv": 917288.63, "netrev": 221322.41, "ref": 14795.96, "rider": 54768.0, "pack": 11004.0, "store": 0.0, "margin": 155550.41, "ontime": 1056, "cust": 1182}, {"w": 5, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2688, "gmv": 1550781.11, "netrev": 374236.61, "ref": 24018.89, "rider": 93632.0, "pack": 18816.0, "store": 0.0, "margin": 261788.61, "ontime": 1812, "cust": 1994}, {"w": 5, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2780, "gmv": 1591282.2, "netrev": 384849.04, "ref": 29881.72, "rider": 96576.0, "pack": 19460.0, "store": 0.0, "margin": 268813.04, "ontime": 1898, "cust": 2057}, {"w": 6, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2922, "gmv": 1686501.13, "netrev": 407127.16, "ref": 34653.19, "rider": 101636.0, "pack": 20454.0, "store": 0.0, "margin": 285037.16, "ontime": 1949, "cust": 2193}, {"w": 6, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 2995, "gmv": 1724236.29, "netrev": 416248.79, "ref": 29432.28, "rider": 104334.0, "pack": 20965.0, "store": 0.0, "margin": 290949.79, "ontime": 2015, "cust": 2277}, {"w": 6, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1667, "gmv": 962585.97, "netrev": 232686.68, "ref": 18827.44, "rider": 58142.0, "pack": 11669.0, "store": 0.0, "margin": 162875.68, "ontime": 1138, "cust": 1217}, {"w": 6, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1563, "gmv": 920698.29, "netrev": 221647.51, "ref": 13290.24, "rider": 54382.0, "pack": 10941.0, "store": 0.0, "margin": 156324.51, "ontime": 1031, "cust": 1152}, {"w": 6, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1575, "gmv": 909231.87, "netrev": 219547.09, "ref": 16713.86, "rider": 54702.0, "pack": 11025.0, "store": 0.0, "margin": 153820.09, "ontime": 1031, "cust": 1218}, {"w": 6, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1528, "gmv": 884045.42, "netrev": 213457.43, "ref": 15904.26, "rider": 53088.0, "pack": 10696.0, "store": 0.0, "margin": 149673.43, "ontime": 981, "cust": 1159}, {"w": 6, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2800, "gmv": 1618606.39, "netrev": 390810.27, "ref": 24587.65, "rider": 97504.0, "pack": 19600.0, "store": 0.0, "margin": 273706.27, "ontime": 1842, "cust": 2063}, {"w": 6, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2763, "gmv": 1586128.75, "netrev": 383604.41, "ref": 38928.01, "rider": 96374.0, "pack": 19341.0, "store": 0.0, "margin": 267889.41, "ontime": 1832, "cust": 2083}, {"w": 7, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2875, "gmv": 1682968.76, "netrev": 405855.83, "ref": 30827.59, "rider": 99958.0, "pack": 20125.0, "store": 0.0, "margin": 285772.83, "ontime": 1934, "cust": 2207}, {"w": 7, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3003, "gmv": 1722133.39, "netrev": 416695.44, "ref": 34014.56, "rider": 104502.0, "pack": 21021.0, "store": 0.0, "margin": 291172.44, "ontime": 2002, "cust": 2305}, {"w": 7, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1648, "gmv": 949511.76, "netrev": 229409.7, "ref": 17995.07, "rider": 57416.0, "pack": 11536.0, "store": 0.0, "margin": 160457.7, "ontime": 1096, "cust": 1225}, {"w": 7, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1589, "gmv": 928999.68, "netrev": 223954.3, "ref": 16078.71, "rider": 55386.0, "pack": 11123.0, "store": 0.0, "margin": 157445.3, "ontime": 1078, "cust": 1183}, {"w": 7, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1622, "gmv": 924024.3, "netrev": 223171.12, "ref": 17902.95, "rider": 56652.0, "pack": 11354.0, "store": 0.0, "margin": 155165.12, "ontime": 1105, "cust": 1214}, {"w": 7, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1514, "gmv": 870616.38, "netrev": 210413.89, "ref": 16136.14, "rider": 52748.0, "pack": 10598.0, "store": 0.0, "margin": 147067.89, "ontime": 972, "cust": 1166}, {"w": 7, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2677, "gmv": 1570989.62, "netrev": 378777.13, "ref": 20697.97, "rider": 93114.0, "pack": 18739.0, "store": 0.0, "margin": 266924.13, "ontime": 1768, "cust": 2011}, {"w": 7, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2770, "gmv": 1599141.57, "netrev": 385806.47, "ref": 25642.11, "rider": 96628.0, "pack": 19390.0, "store": 0.0, "margin": 269788.47, "ontime": 1798, "cust": 2055}, {"w": 8, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3161, "gmv": 1812777.83, "netrev": 437355.49, "ref": 26876.76, "rider": 110250.0, "pack": 22127.0, "store": 0.0, "margin": 304978.49, "ontime": 2115, "cust": 2309}, {"w": 8, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3089, "gmv": 1799131.68, "netrev": 434349.38, "ref": 33330.02, "rider": 107410.0, "pack": 21623.0, "store": 0.0, "margin": 305316.38, "ontime": 2021, "cust": 2341}, {"w": 8, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1647, "gmv": 959664.67, "netrev": 231821.72, "ref": 16900.28, "rider": 57270.0, "pack": 11529.0, "store": 0.0, "margin": 163022.72, "ontime": 1093, "cust": 1241}, {"w": 8, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1621, "gmv": 934536.21, "netrev": 226101.74, "ref": 18293.96, "rider": 56498.0, "pack": 11347.0, "store": 0.0, "margin": 158256.74, "ontime": 1085, "cust": 1214}, {"w": 8, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1621, "gmv": 934298.33, "netrev": 225688.15, "ref": 12812.28, "rider": 56578.0, "pack": 11347.0, "store": 0.0, "margin": 157763.15, "ontime": 1081, "cust": 1218}, {"w": 8, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1542, "gmv": 880775.56, "netrev": 212613.38, "ref": 12240.55, "rider": 53692.0, "pack": 10794.0, "store": 0.0, "margin": 148127.38, "ontime": 1009, "cust": 1154}, {"w": 8, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2724, "gmv": 1594191.13, "netrev": 384511.41, "ref": 31715.9, "rider": 95016.0, "pack": 19068.0, "store": 0.0, "margin": 270427.41, "ontime": 1823, "cust": 2029}, {"w": 8, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2727, "gmv": 1549423.72, "netrev": 374340.18, "ref": 24396.86, "rider": 95014.0, "pack": 19089.0, "store": 0.0, "margin": 260237.18, "ontime": 1797, "cust": 2049}, {"w": 9, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2997, "gmv": 1694697.25, "netrev": 410154.57, "ref": 35690.32, "rider": 104618.0, "pack": 20979.0, "store": 0.0, "margin": 284557.57, "ontime": 1968, "cust": 2212}, {"w": 9, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3098, "gmv": 1783703.65, "netrev": 431622.19, "ref": 35325.51, "rider": 107964.0, "pack": 21686.0, "store": 0.0, "margin": 301972.19, "ontime": 2033, "cust": 2324}, {"w": 9, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 608, "gmv": 292926.93, "netrev": 78129.55, "ref": 8076.72, "rider": 35264.0, "pack": 4256.0, "store": 31106.42, "margin": 7503.13, "ontime": 482, "cust": 508}, {"w": 9, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 779, "gmv": 373867.71, "netrev": 80303.93, "ref": 7756.35, "rider": 45182.0, "pack": 5453.0, "store": 39855.09, "margin": -10186.17, "ontime": 629, "cust": 617}, {"w": 9, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1619, "gmv": 946439.2, "netrev": 228287.35, "ref": 19522.03, "rider": 56390.0, "pack": 11333.0, "store": 0.0, "margin": 160564.35, "ontime": 1058, "cust": 1212}, {"w": 9, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1614, "gmv": 921152.7, "netrev": 222925.37, "ref": 14398.5, "rider": 56196.0, "pack": 11298.0, "store": 0.0, "margin": 155431.37, "ontime": 1080, "cust": 1217}, {"w": 9, "c": "Gurugram", "b": "Night", "g": "control", "orders": 251, "gmv": 113712.67, "netrev": 30703.51, "ref": 3484.74, "rider": 14558.0, "pack": 1757.0, "store": 24683.18, "margin": -10294.67, "ontime": 208, "cust": 215}, {"w": 9, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 391, "gmv": 185222.34, "netrev": 39839.13, "ref": 3242.96, "rider": 22678.0, "pack": 2737.0, "store": 38450.7, "margin": -24026.57, "ontime": 335, "cust": 304}, {"w": 9, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1590, "gmv": 918780.45, "netrev": 221931.58, "ref": 19645.76, "rider": 55420.0, "pack": 11130.0, "store": 0.0, "margin": 155381.58, "ontime": 1077, "cust": 1173}, {"w": 9, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1609, "gmv": 946302.34, "netrev": 228016.98, "ref": 17875.37, "rider": 56130.0, "pack": 11263.0, "store": 0.0, "margin": 160623.98, "ontime": 1080, "cust": 1216}, {"w": 9, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 305, "gmv": 138066.7, "netrev": 37262.37, "ref": 1256.97, "rider": 17690.0, "pack": 2135.0, "store": 31048.41, "margin": -13611.04, "ontime": 242, "cust": 256}, {"w": 9, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 392, "gmv": 184660.94, "netrev": 39628.14, "ref": 3544.01, "rider": 22736.0, "pack": 2744.0, "store": 39904.84, "margin": -25756.7, "ontime": 320, "cust": 298}, {"w": 9, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2735, "gmv": 1576039.34, "netrev": 380915.59, "ref": 24099.67, "rider": 95126.0, "pack": 19145.0, "store": 0.0, "margin": 266644.59, "ontime": 1837, "cust": 2053}, {"w": 9, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2746, "gmv": 1606187.37, "netrev": 387307.98, "ref": 28876.15, "rider": 95524.0, "pack": 19222.0, "store": 0.0, "margin": 272561.98, "ontime": 1841, "cust": 2053}, {"w": 9, "c": "Mumbai", "b": "Night", "g": "control", "orders": 495, "gmv": 224220.26, "netrev": 60770.09, "ref": 5994.24, "rider": 28710.0, "pack": 3465.0, "store": 28421.26, "margin": 173.83, "ontime": 384, "cust": 403}, {"w": 9, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 725, "gmv": 337772.31, "netrev": 72645.89, "ref": 11189.25, "rider": 42050.0, "pack": 5075.0, "store": 41627.1, "margin": -16106.22, "ontime": 587, "cust": 590}, {"w": 10, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2979, "gmv": 1710675.42, "netrev": 413214.09, "ref": 33013.14, "rider": 103742.0, "pack": 20853.0, "store": 0.0, "margin": 288619.09, "ontime": 2028, "cust": 2261}, {"w": 10, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3111, "gmv": 1809232.35, "netrev": 436629.89, "ref": 34528.35, "rider": 108142.0, "pack": 21777.0, "store": 0.0, "margin": 306710.89, "ontime": 2084, "cust": 2306}, {"w": 10, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 579, "gmv": 279420.6, "netrev": 74608.19, "ref": 9344.58, "rider": 33582.0, "pack": 4053.0, "store": 29622.72, "margin": 7350.46, "ontime": 475, "cust": 498}, {"w": 10, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 723, "gmv": 352552.67, "netrev": 75744.86, "ref": 16218.22, "rider": 41934.0, "pack": 5061.0, "store": 36990.03, "margin": -8240.17, "ontime": 575, "cust": 589}, {"w": 10, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1616, "gmv": 926960.98, "netrev": 224246.05, "ref": 16933.27, "rider": 56376.0, "pack": 11312.0, "store": 0.0, "margin": 156558.05, "ontime": 1076, "cust": 1208}, {"w": 10, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1571, "gmv": 915698.52, "netrev": 220915.39, "ref": 14861.6, "rider": 54694.0, "pack": 10997.0, "store": 0.0, "margin": 155224.39, "ontime": 1031, "cust": 1197}, {"w": 10, "c": "Gurugram", "b": "Night", "g": "control", "orders": 301, "gmv": 144862.27, "netrev": 38688.22, "ref": 4355.41, "rider": 17458.0, "pack": 2107.0, "store": 29600.15, "margin": -10476.93, "ontime": 233, "cust": 256}, {"w": 10, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 386, "gmv": 187507.81, "netrev": 40436.38, "ref": 5004.22, "rider": 22388.0, "pack": 2702.0, "store": 37959.0, "margin": -22612.62, "ontime": 304, "cust": 299}, {"w": 10, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1663, "gmv": 949481.28, "netrev": 229598.16, "ref": 16453.52, "rider": 57758.0, "pack": 11641.0, "store": 0.0, "margin": 160199.16, "ontime": 1123, "cust": 1254}, {"w": 10, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1608, "gmv": 924591.21, "netrev": 223506.49, "ref": 13950.73, "rider": 55944.0, "pack": 11256.0, "store": 0.0, "margin": 156306.49, "ontime": 1059, "cust": 1226}, {"w": 10, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 288, "gmv": 143899.08, "netrev": 38194.77, "ref": 3405.55, "rider": 16704.0, "pack": 2016.0, "store": 29317.84, "margin": -9843.07, "ontime": 236, "cust": 246}, {"w": 10, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 361, "gmv": 172278.78, "netrev": 37144.08, "ref": 3586.42, "rider": 20938.0, "pack": 2527.0, "store": 36749.1, "margin": -23070.02, "ontime": 281, "cust": 295}, {"w": 10, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2791, "gmv": 1608330.39, "netrev": 388218.85, "ref": 29814.51, "rider": 97046.0, "pack": 19537.0, "store": 0.0, "margin": 271635.85, "ontime": 1841, "cust": 2067}, {"w": 10, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2804, "gmv": 1586756.87, "netrev": 383928.75, "ref": 28808.95, "rider": 97632.0, "pack": 19628.0, "store": 0.0, "margin": 266668.75, "ontime": 1856, "cust": 2079}, {"w": 10, "c": "Mumbai", "b": "Night", "g": "control", "orders": 481, "gmv": 226449.98, "netrev": 60462.16, "ref": 7343.29, "rider": 27898.0, "pack": 3367.0, "store": 27617.43, "margin": 1579.73, "ontime": 391, "cust": 410}, {"w": 10, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 647, "gmv": 303561.52, "netrev": 65204.2, "ref": 8125.83, "rider": 37526.0, "pack": 4529.0, "store": 37148.6, "margin": -13999.41, "ontime": 519, "cust": 535}, {"w": 11, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2981, "gmv": 1714464.57, "netrev": 414137.5, "ref": 28613.6, "rider": 103754.0, "pack": 20867.0, "store": 0.0, "margin": 289516.5, "ontime": 2011, "cust": 2226}, {"w": 11, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3058, "gmv": 1769611.24, "netrev": 427287.34, "ref": 25788.49, "rider": 106708.0, "pack": 21406.0, "store": 0.0, "margin": 299173.34, "ontime": 2023, "cust": 2328}, {"w": 11, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 617, "gmv": 293167.47, "netrev": 78249.88, "ref": 9186.38, "rider": 35786.0, "pack": 4319.0, "store": 31566.87, "margin": 6578.01, "ontime": 493, "cust": 510}, {"w": 11, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 699, "gmv": 336213.0, "netrev": 72536.88, "ref": 8028.57, "rider": 40542.0, "pack": 4893.0, "store": 35762.14, "margin": -8660.26, "ontime": 568, "cust": 570}, {"w": 11, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1604, "gmv": 923193.36, "netrev": 222813.22, "ref": 18173.85, "rider": 55944.0, "pack": 11228.0, "store": 0.0, "margin": 155641.22, "ontime": 1086, "cust": 1225}, {"w": 11, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1666, "gmv": 953499.93, "netrev": 230537.63, "ref": 16559.39, "rider": 57892.0, "pack": 11662.0, "store": 0.0, "margin": 160983.63, "ontime": 1040, "cust": 1227}, {"w": 11, "c": "Gurugram", "b": "Night", "g": "control", "orders": 324, "gmv": 154657.31, "netrev": 41339.98, "ref": 2856.26, "rider": 18792.0, "pack": 2268.0, "store": 31861.96, "margin": -11581.98, "ontime": 261, "cust": 269}, {"w": 11, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 362, "gmv": 172159.13, "netrev": 37072.11, "ref": 3746.86, "rider": 20996.0, "pack": 2534.0, "store": 35598.85, "margin": -22056.74, "ontime": 287, "cust": 288}, {"w": 11, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1658, "gmv": 935325.3, "netrev": 226065.3, "ref": 14139.77, "rider": 57684.0, "pack": 11606.0, "store": 0.0, "margin": 156775.3, "ontime": 1110, "cust": 1219}, {"w": 11, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1575, "gmv": 910614.68, "netrev": 220133.29, "ref": 16364.9, "rider": 54830.0, "pack": 11025.0, "store": 0.0, "margin": 154278.29, "ontime": 1043, "cust": 1196}, {"w": 11, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 313, "gmv": 148771.94, "netrev": 39635.18, "ref": 1776.49, "rider": 18154.0, "pack": 2191.0, "store": 31862.79, "margin": -12572.61, "ontime": 254, "cust": 261}, {"w": 11, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 343, "gmv": 160003.64, "netrev": 34310.84, "ref": 3793.86, "rider": 19894.0, "pack": 2401.0, "store": 34916.74, "margin": -22900.9, "ontime": 270, "cust": 281}, {"w": 11, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2784, "gmv": 1599971.8, "netrev": 386689.85, "ref": 32775.07, "rider": 97088.0, "pack": 19488.0, "store": 0.0, "margin": 270113.85, "ontime": 1844, "cust": 2082}, {"w": 11, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2851, "gmv": 1624905.86, "netrev": 392699.21, "ref": 32177.65, "rider": 99366.0, "pack": 19957.0, "store": 0.0, "margin": 273376.21, "ontime": 1922, "cust": 2084}, {"w": 11, "c": "Mumbai", "b": "Night", "g": "control", "orders": 525, "gmv": 248519.82, "netrev": 66403.82, "ref": 7532.77, "rider": 30450.0, "pack": 3675.0, "store": 30143.76, "margin": 2135.05, "ontime": 426, "cust": 441}, {"w": 11, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 608, "gmv": 282914.48, "netrev": 60847.26, "ref": 8463.74, "rider": 35264.0, "pack": 4256.0, "store": 34909.35, "margin": -13582.09, "ontime": 486, "cust": 479}, {"w": 12, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3000, "gmv": 1693006.15, "netrev": 409545.87, "ref": 32253.32, "rider": 104336.0, "pack": 21000.0, "store": 0.0, "margin": 284209.87, "ontime": 1947, "cust": 2264}, {"w": 12, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3162, "gmv": 1835205.81, "netrev": 442982.91, "ref": 32028.42, "rider": 110068.0, "pack": 22134.0, "store": 0.0, "margin": 310780.91, "ontime": 2075, "cust": 2346}, {"w": 12, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 553, "gmv": 265585.5, "netrev": 70964.55, "ref": 7018.9, "rider": 32074.0, "pack": 3871.0, "store": 28292.51, "margin": 6727.03, "ontime": 456, "cust": 475}, {"w": 12, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 668, "gmv": 324672.86, "netrev": 69691.27, "ref": 9026.24, "rider": 38744.0, "pack": 4676.0, "store": 34176.13, "margin": -7904.85, "ontime": 532, "cust": 541}, {"w": 12, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1593, "gmv": 917125.4, "netrev": 221312.75, "ref": 17274.73, "rider": 55554.0, "pack": 11151.0, "store": 0.0, "margin": 154607.75, "ontime": 1078, "cust": 1219}, {"w": 12, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1589, "gmv": 918193.7, "netrev": 221370.41, "ref": 20889.67, "rider": 55450.0, "pack": 11123.0, "store": 0.0, "margin": 154797.41, "ontime": 1055, "cust": 1202}, {"w": 12, "c": "Gurugram", "b": "Night", "g": "control", "orders": 315, "gmv": 145508.85, "netrev": 39079.71, "ref": 4689.1, "rider": 18270.0, "pack": 2205.0, "store": 30976.9, "margin": -12372.19, "ontime": 249, "cust": 267}, {"w": 12, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 342, "gmv": 155207.94, "netrev": 33333.59, "ref": 5427.15, "rider": 19836.0, "pack": 2394.0, "store": 33632.07, "margin": -22528.48, "ontime": 269, "cust": 281}, {"w": 12, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1641, "gmv": 940726.83, "netrev": 227082.94, "ref": 18131.95, "rider": 57002.0, "pack": 11487.0, "store": 0.0, "margin": 158593.94, "ontime": 1100, "cust": 1240}, {"w": 12, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1573, "gmv": 894606.16, "netrev": 216309.35, "ref": 17833.86, "rider": 54802.0, "pack": 11011.0, "store": 0.0, "margin": 150496.35, "ontime": 1074, "cust": 1144}, {"w": 12, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 285, "gmv": 137659.55, "netrev": 36689.39, "ref": 3010.13, "rider": 16530.0, "pack": 1995.0, "store": 29012.45, "margin": -10848.06, "ontime": 230, "cust": 238}, {"w": 12, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 323, "gmv": 150330.48, "netrev": 32327.9, "ref": 6541.16, "rider": 18734.0, "pack": 2261.0, "store": 32880.77, "margin": -21547.88, "ontime": 261, "cust": 267}, {"w": 12, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2731, "gmv": 1570756.13, "netrev": 380208.23, "ref": 35814.93, "rider": 94942.0, "pack": 19117.0, "store": 0.0, "margin": 266149.23, "ontime": 1793, "cust": 2015}, {"w": 12, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2808, "gmv": 1644847.05, "netrev": 396978.53, "ref": 26364.74, "rider": 97600.0, "pack": 19656.0, "store": 0.0, "margin": 279722.53, "ontime": 1911, "cust": 2089}, {"w": 12, "c": "Mumbai", "b": "Night", "g": "control", "orders": 499, "gmv": 231127.36, "netrev": 62378.05, "ref": 5293.26, "rider": 28942.0, "pack": 3493.0, "store": 28650.93, "margin": 1292.12, "ontime": 406, "cust": 430}, {"w": 12, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 575, "gmv": 276593.72, "netrev": 59727.77, "ref": 7541.0, "rider": 33350.0, "pack": 4025.0, "store": 33014.6, "margin": -10661.83, "ontime": 460, "cust": 490}, {"w": 13, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2907, "gmv": 1664260.81, "netrev": 402024.65, "ref": 31293.3, "rider": 101198.0, "pack": 20349.0, "store": 0.0, "margin": 280477.65, "ontime": 1947, "cust": 2212}, {"w": 13, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3136, "gmv": 1835278.35, "netrev": 442243.56, "ref": 30718.32, "rider": 109328.0, "pack": 21952.0, "store": 0.0, "margin": 310963.56, "ontime": 2078, "cust": 2348}, {"w": 13, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 601, "gmv": 277095.24, "netrev": 74724.55, "ref": 9116.26, "rider": 34858.0, "pack": 4207.0, "store": 30748.28, "margin": 4911.27, "ontime": 485, "cust": 502}, {"w": 13, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 629, "gmv": 293471.94, "netrev": 63132.91, "ref": 7515.55, "rider": 36482.0, "pack": 4403.0, "store": 32180.81, "margin": -9932.9, "ontime": 510, "cust": 536}, {"w": 13, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1623, "gmv": 921768.16, "netrev": 222758.38, "ref": 14059.46, "rider": 56462.0, "pack": 11361.0, "store": 0.0, "margin": 154935.38, "ontime": 1088, "cust": 1218}, {"w": 13, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1598, "gmv": 912433.12, "netrev": 220263.99, "ref": 14484.83, "rider": 55452.0, "pack": 11186.0, "store": 0.0, "margin": 153625.99, "ontime": 1049, "cust": 1188}, {"w": 13, "c": "Gurugram", "b": "Night", "g": "control", "orders": 273, "gmv": 129259.32, "netrev": 34472.86, "ref": 3238.77, "rider": 15834.0, "pack": 1911.0, "store": 26846.65, "margin": -10118.79, "ontime": 213, "cust": 239}, {"w": 13, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 359, "gmv": 172907.74, "netrev": 37173.2, "ref": 3031.32, "rider": 20822.0, "pack": 2513.0, "store": 35303.84, "margin": -21465.64, "ontime": 290, "cust": 281}, {"w": 13, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1602, "gmv": 902504.17, "netrev": 218974.78, "ref": 11125.26, "rider": 55788.0, "pack": 11214.0, "store": 0.0, "margin": 151972.78, "ontime": 1097, "cust": 1195}, {"w": 13, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1546, "gmv": 899161.33, "netrev": 216971.0, "ref": 18449.72, "rider": 53884.0, "pack": 10822.0, "store": 0.0, "margin": 152265.0, "ontime": 1039, "cust": 1145}, {"w": 13, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 310, "gmv": 152381.92, "netrev": 40406.38, "ref": 1310.89, "rider": 17980.0, "pack": 2170.0, "store": 31557.4, "margin": -11301.02, "ontime": 244, "cust": 257}, {"w": 13, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 304, "gmv": 149823.79, "netrev": 32281.44, "ref": 5351.03, "rider": 17632.0, "pack": 2128.0, "store": 30946.61, "margin": -18425.17, "ontime": 241, "cust": 249}, {"w": 13, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2651, "gmv": 1532388.49, "netrev": 370240.99, "ref": 28126.6, "rider": 92374.0, "pack": 18557.0, "store": 0.0, "margin": 259309.99, "ontime": 1792, "cust": 2000}, {"w": 13, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2821, "gmv": 1599015.19, "netrev": 386525.84, "ref": 29987.92, "rider": 98090.0, "pack": 19747.0, "store": 0.0, "margin": 268688.84, "ontime": 1849, "cust": 2070}, {"w": 13, "c": "Mumbai", "b": "Night", "g": "control", "orders": 491, "gmv": 236208.11, "netrev": 63029.92, "ref": 7235.64, "rider": 28478.0, "pack": 3437.0, "store": 28191.6, "margin": 2923.32, "ontime": 391, "cust": 420}, {"w": 13, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 571, "gmv": 271689.4, "netrev": 58419.49, "ref": 10629.98, "rider": 33118.0, "pack": 3997.0, "store": 32784.93, "margin": -11480.45, "ontime": 476, "cust": 477}, {"w": 14, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 3018, "gmv": 1717903.94, "netrev": 415511.29, "ref": 31528.89, "rider": 105036.0, "pack": 21126.0, "store": 0.0, "margin": 289349.29, "ontime": 2018, "cust": 2291}, {"w": 14, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3105, "gmv": 1781485.85, "netrev": 430134.06, "ref": 31942.43, "rider": 108050.0, "pack": 21735.0, "store": 0.0, "margin": 300349.06, "ontime": 2026, "cust": 2365}, {"w": 14, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 571, "gmv": 266307.98, "netrev": 71786.09, "ref": 7902.77, "rider": 33118.0, "pack": 3997.0, "store": 29213.43, "margin": 5457.66, "ontime": 431, "cust": 481}, {"w": 14, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 646, "gmv": 313426.3, "netrev": 67447.16, "ref": 6986.11, "rider": 37468.0, "pack": 4522.0, "store": 33050.57, "margin": -7593.4, "ontime": 532, "cust": 525}, {"w": 14, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1654, "gmv": 954526.56, "netrev": 230573.06, "ref": 16172.15, "rider": 57564.0, "pack": 11578.0, "store": 0.0, "margin": 161431.06, "ontime": 1069, "cust": 1251}, {"w": 14, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1629, "gmv": 931922.59, "netrev": 225246.24, "ref": 14821.35, "rider": 56626.0, "pack": 11403.0, "store": 0.0, "margin": 157217.24, "ontime": 1090, "cust": 1227}, {"w": 14, "c": "Gurugram", "b": "Night", "g": "control", "orders": 314, "gmv": 142279.58, "netrev": 38352.67, "ref": 4631.25, "rider": 18212.0, "pack": 2198.0, "store": 30878.56, "margin": -12935.89, "ontime": 248, "cust": 266}, {"w": 14, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 340, "gmv": 162038.93, "netrev": 34823.94, "ref": 5565.84, "rider": 19720.0, "pack": 2380.0, "store": 33435.39, "margin": -20711.45, "ontime": 267, "cust": 279}, {"w": 14, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1610, "gmv": 932906.55, "netrev": 224853.03, "ref": 15995.79, "rider": 55964.0, "pack": 11270.0, "store": 0.0, "margin": 157619.03, "ontime": 1052, "cust": 1184}, {"w": 14, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1527, "gmv": 873506.25, "netrev": 211007.91, "ref": 13534.61, "rider": 53078.0, "pack": 10689.0, "store": 0.0, "margin": 147240.91, "ontime": 1027, "cust": 1186}, {"w": 14, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 307, "gmv": 147721.82, "netrev": 39489.27, "ref": 4096.88, "rider": 17806.0, "pack": 2149.0, "store": 31252.01, "margin": -11717.73, "ontime": 268, "cust": 257}, {"w": 14, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 322, "gmv": 158644.58, "netrev": 34173.37, "ref": 4124.79, "rider": 18676.0, "pack": 2254.0, "store": 32778.98, "margin": -19535.61, "ontime": 256, "cust": 261}, {"w": 14, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2751, "gmv": 1572991.6, "netrev": 379605.5, "ref": 31539.08, "rider": 95766.0, "pack": 19257.0, "store": 0.0, "margin": 264582.5, "ontime": 1901, "cust": 2042}, {"w": 14, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2863, "gmv": 1639084.61, "netrev": 395908.53, "ref": 24061.29, "rider": 99702.0, "pack": 20041.0, "store": 0.0, "margin": 276165.53, "ontime": 1965, "cust": 2098}, {"w": 14, "c": "Mumbai", "b": "Night", "g": "control", "orders": 511, "gmv": 255784.39, "netrev": 67607.82, "ref": 7045.1, "rider": 29638.0, "pack": 3577.0, "store": 29339.93, "margin": 5052.89, "ontime": 421, "cust": 436}, {"w": 14, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 626, "gmv": 291575.96, "netrev": 62481.35, "ref": 7673.84, "rider": 36308.0, "pack": 4382.0, "store": 35942.85, "margin": -14151.5, "ontime": 505, "cust": 526}, {"w": 15, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2921, "gmv": 1685926.34, "netrev": 406935.8, "ref": 28958.69, "rider": 101426.0, "pack": 20447.0, "store": 0.0, "margin": 285062.8, "ontime": 1996, "cust": 2218}, {"w": 15, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3197, "gmv": 1823823.96, "netrev": 441068.78, "ref": 42549.85, "rider": 111090.0, "pack": 22379.0, "store": 0.0, "margin": 307599.78, "ontime": 2132, "cust": 2377}, {"w": 15, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 568, "gmv": 262939.92, "netrev": 70491.75, "ref": 7145.19, "rider": 32944.0, "pack": 3976.0, "store": 29059.94, "margin": 4511.81, "ontime": 458, "cust": 467}, {"w": 15, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 606, "gmv": 283177.4, "netrev": 61043.35, "ref": 6092.71, "rider": 35148.0, "pack": 4242.0, "store": 31004.09, "margin": -9350.75, "ontime": 477, "cust": 493}, {"w": 15, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1577, "gmv": 933219.19, "netrev": 225341.93, "ref": 14212.25, "rider": 54922.0, "pack": 11039.0, "store": 0.0, "margin": 159380.93, "ontime": 1048, "cust": 1177}, {"w": 15, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1612, "gmv": 942043.44, "netrev": 226886.61, "ref": 18661.47, "rider": 56072.0, "pack": 11284.0, "store": 0.0, "margin": 159530.61, "ontime": 1077, "cust": 1200}, {"w": 15, "c": "Gurugram", "b": "Night", "g": "control", "orders": 304, "gmv": 147426.49, "netrev": 39394.43, "ref": 7532.02, "rider": 17632.0, "pack": 2128.0, "store": 29895.17, "margin": -10260.74, "ontime": 244, "cust": 248}, {"w": 15, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 358, "gmv": 167350.42, "netrev": 35874.14, "ref": 4381.53, "rider": 20764.0, "pack": 2506.0, "store": 35205.5, "margin": -22601.36, "ontime": 290, "cust": 286}, {"w": 15, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1563, "gmv": 905852.45, "netrev": 218889.39, "ref": 19834.26, "rider": 54398.0, "pack": 10941.0, "store": 0.0, "margin": 153550.39, "ontime": 1015, "cust": 1179}, {"w": 15, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1592, "gmv": 925523.24, "netrev": 223651.63, "ref": 16002.25, "rider": 55264.0, "pack": 11144.0, "store": 0.0, "margin": 157243.63, "ontime": 1075, "cust": 1191}, {"w": 15, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 311, "gmv": 148279.26, "netrev": 39669.47, "ref": 3687.62, "rider": 18038.0, "pack": 2177.0, "store": 31659.2, "margin": -12204.73, "ontime": 248, "cust": 261}, {"w": 15, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 312, "gmv": 147925.41, "netrev": 31824.6, "ref": 3818.49, "rider": 18096.0, "pack": 2184.0, "store": 31761.0, "margin": -20216.4, "ontime": 240, "cust": 267}, {"w": 15, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2703, "gmv": 1555176.92, "netrev": 376618.05, "ref": 23097.23, "rider": 94158.0, "pack": 18921.0, "store": 0.0, "margin": 263539.05, "ontime": 1737, "cust": 2042}, {"w": 15, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2816, "gmv": 1626122.66, "netrev": 393686.8, "ref": 28261.09, "rider": 98248.0, "pack": 19712.0, "store": 0.0, "margin": 275726.8, "ontime": 1899, "cust": 2074}, {"w": 15, "c": "Mumbai", "b": "Night", "g": "control", "orders": 528, "gmv": 251672.27, "netrev": 67193.99, "ref": 7520.18, "rider": 30624.0, "pack": 3696.0, "store": 30316.01, "margin": 2557.98, "ontime": 427, "cust": 439}, {"w": 15, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 580, "gmv": 277954.53, "netrev": 59783.65, "ref": 6757.2, "rider": 33640.0, "pack": 4060.0, "store": 33301.68, "margin": -11218.03, "ontime": 467, "cust": 471}, {"w": 16, "c": "Bengaluru", "b": "Day", "g": "control", "orders": 2944, "gmv": 1678804.74, "netrev": 406571.17, "ref": 24757.83, "rider": 102464.0, "pack": 20608.0, "store": 0.0, "margin": 283499.17, "ontime": 1977, "cust": 2238}, {"w": 16, "c": "Bengaluru", "b": "Day", "g": "free_delivery", "orders": 3065, "gmv": 1764222.02, "netrev": 426526.71, "ref": 32361.34, "rider": 106818.0, "pack": 21455.0, "store": 0.0, "margin": 298253.71, "ontime": 2007, "cust": 2311}, {"w": 16, "c": "Bengaluru", "b": "Night", "g": "control", "orders": 634, "gmv": 303390.34, "netrev": 81081.42, "ref": 7021.49, "rider": 36772.0, "pack": 4438.0, "store": 32436.62, "margin": 7434.8, "ontime": 499, "cust": 524}, {"w": 16, "c": "Bengaluru", "b": "Night", "g": "free_delivery", "orders": 589, "gmv": 288410.39, "netrev": 61997.94, "ref": 7369.12, "rider": 34162.0, "pack": 4123.0, "store": 30134.34, "margin": -6421.4, "ontime": 480, "cust": 487}, {"w": 16, "c": "Gurugram", "b": "Day", "g": "control", "orders": 1621, "gmv": 927462.13, "netrev": 224202.27, "ref": 16453.22, "rider": 56466.0, "pack": 11347.0, "store": 0.0, "margin": 156389.27, "ontime": 1062, "cust": 1217}, {"w": 16, "c": "Gurugram", "b": "Day", "g": "free_delivery", "orders": 1584, "gmv": 936409.38, "netrev": 225579.47, "ref": 19353.08, "rider": 55008.0, "pack": 11088.0, "store": 0.0, "margin": 159483.47, "ontime": 1074, "cust": 1209}, {"w": 16, "c": "Gurugram", "b": "Night", "g": "control", "orders": 303, "gmv": 144485.92, "netrev": 38665.72, "ref": 1969.14, "rider": 17574.0, "pack": 2121.0, "store": 29796.83, "margin": -10826.11, "ontime": 241, "cust": 260}, {"w": 16, "c": "Gurugram", "b": "Night", "g": "free_delivery", "orders": 316, "gmv": 145031.84, "netrev": 31105.45, "ref": 4306.84, "rider": 18328.0, "pack": 2212.0, "store": 31075.24, "margin": -20509.79, "ontime": 248, "cust": 259}, {"w": 16, "c": "Hyderabad", "b": "Day", "g": "control", "orders": 1691, "gmv": 978637.96, "netrev": 236023.2, "ref": 16553.25, "rider": 58854.0, "pack": 11837.0, "store": 0.0, "margin": 165332.2, "ontime": 1117, "cust": 1237}, {"w": 16, "c": "Hyderabad", "b": "Day", "g": "free_delivery", "orders": 1533, "gmv": 874270.82, "netrev": 211102.99, "ref": 13075.2, "rider": 53402.0, "pack": 10731.0, "store": 0.0, "margin": 146969.99, "ontime": 1003, "cust": 1168}, {"w": 16, "c": "Hyderabad", "b": "Night", "g": "control", "orders": 287, "gmv": 140036.08, "netrev": 37289.23, "ref": 5277.58, "rider": 16646.0, "pack": 2009.0, "store": 29216.04, "margin": -10581.81, "ontime": 229, "cust": 251}, {"w": 16, "c": "Hyderabad", "b": "Night", "g": "free_delivery", "orders": 298, "gmv": 139744.83, "netrev": 29942.4, "ref": 3619.23, "rider": 17284.0, "pack": 2086.0, "store": 30335.82, "margin": -19763.42, "ontime": 233, "cust": 254}, {"w": 16, "c": "Mumbai", "b": "Day", "g": "control", "orders": 2694, "gmv": 1560062.36, "netrev": 376277.51, "ref": 30848.39, "rider": 93828.0, "pack": 18858.0, "store": 0.0, "margin": 263591.51, "ontime": 1804, "cust": 1998}, {"w": 16, "c": "Mumbai", "b": "Day", "g": "free_delivery", "orders": 2804, "gmv": 1603872.71, "netrev": 387486.07, "ref": 31980.63, "rider": 97768.0, "pack": 19628.0, "store": 0.0, "margin": 270090.07, "ontime": 1842, "cust": 2099}, {"w": 16, "c": "Mumbai", "b": "Night", "g": "control", "orders": 537, "gmv": 254736.12, "netrev": 68388.01, "ref": 7006.7, "rider": 31146.0, "pack": 3759.0, "store": 30832.76, "margin": 2650.24, "ontime": 433, "cust": 463}, {"w": 16, "c": "Mumbai", "b": "Night", "g": "free_delivery", "orders": 574, "gmv": 272900.42, "netrev": 58679.97, "ref": 4176.59, "rider": 33292.0, "pack": 4018.0, "store": 32957.18, "margin": -11587.21, "ontime": 465, "cust": 461}], "weekly": [{"week_no": 1, "orders": 17931, "night_orders": 0, "gmv": 10332627.85, "margin": 1745662.5}, {"week_no": 2, "orders": 17841, "night_orders": 0, "gmv": 10264425.13, "margin": 1733778.01}, {"week_no": 3, "orders": 17889, "night_orders": 0, "gmv": 10336340.33, "margin": 1746781.22}, {"week_no": 4, "orders": 17993, "night_orders": 0, "gmv": 10326212.71, "margin": 1743596.82}, {"week_no": 5, "orders": 17958, "night_orders": 0, "gmv": 10362576.04, "margin": 1752085.45}, {"week_no": 6, "orders": 17813, "night_orders": 0, "gmv": 10292034.11, "margin": 1740276.33}, {"week_no": 7, "orders": 17698, "night_orders": 0, "gmv": 10248385.46, "margin": 1733793.88}, {"week_no": 8, "orders": 18132, "night_orders": 0, "gmv": 10464799.13, "margin": 1768129.44}, {"week_no": 9, "orders": 21954, "night_orders": 3946, "gmv": 12243752.16, "margin": 1665433.21}, {"week_no": 10, "orders": 21909, "night_orders": 3766, "gmv": 12242259.73, "margin": 1682610.64}, {"week_no": 11, "orders": 21968, "night_orders": 3791, "gmv": 12227993.53, "margin": 1677216.8}, {"week_no": 12, "orders": 21657, "night_orders": 3560, "gmv": 12101153.49, "margin": 1681513.86}, {"week_no": 13, "orders": 21422, "night_orders": 3538, "gmv": 11949647.08, "margin": 1657349.79}, {"week_no": 14, "orders": 21794, "night_orders": 3637, "gmv": 12142107.49, "margin": 1677819.58}, {"week_no": 15, "orders": 21548, "night_orders": 3567, "gmv": 12084413.9, "margin": 1682851.77}, {"week_no": 16, "orders": 21474, "night_orders": 3538, "gmv": 12012478.06, "margin": 1674004.67}], "hourly": [{"order_hour": 0, "orders": 12281, "aov": 475.64, "margin_per_order": -21.18, "rider_cost": 58.0, "on_time_pct": 80.9}, {"order_hour": 1, "orders": 8796, "aov": 473.46, "margin_per_order": -21.91, "rider_cost": 58.0, "on_time_pct": 80.1}, {"order_hour": 2, "orders": 5303, "aov": 475.11, "margin_per_order": -21.61, "rider_cost": 58.0, "on_time_pct": 79.4}, {"order_hour": 3, "orders": 2963, "aov": 477.45, "margin_per_order": -21.62, "rider_cost": 58.0, "on_time_pct": 80.0}, {"order_hour": 6, "orders": 1407, "aov": 579.61, "margin_per_order": 98.63, "rider_cost": 34.0, "on_time_pct": 64.9}, {"order_hour": 7, "orders": 2922, "aov": 576.16, "margin_per_order": 98.36, "rider_cost": 34.0, "on_time_pct": 67.1}, {"order_hour": 8, "orders": 4297, "aov": 571.28, "margin_per_order": 97.03, "rider_cost": 34.0, "on_time_pct": 66.3}, {"order_hour": 9, "orders": 5903, "aov": 572.88, "margin_per_order": 97.52, "rider_cost": 34.0, "on_time_pct": 66.9}, {"order_hour": 10, "orders": 7253, "aov": 573.93, "margin_per_order": 97.69, "rider_cost": 34.0, "on_time_pct": 66.3}, {"order_hour": 11, "orders": 8763, "aov": 572.83, "margin_per_order": 97.49, "rider_cost": 34.0, "on_time_pct": 66.4}, {"order_hour": 12, "orders": 8742, "aov": 581.49, "margin_per_order": 99.32, "rider_cost": 34.0, "on_time_pct": 67.6}, {"order_hour": 13, "orders": 7191, "aov": 579.69, "margin_per_order": 98.96, "rider_cost": 34.0, "on_time_pct": 66.7}, {"order_hour": 14, "orders": 7345, "aov": 579.19, "margin_per_order": 98.88, "rider_cost": 34.0, "on_time_pct": 67.6}, {"order_hour": 15, "orders": 7226, "aov": 577.15, "margin_per_order": 98.26, "rider_cost": 34.0, "on_time_pct": 67.2}, {"order_hour": 16, "orders": 8931, "aov": 578.99, "margin_per_order": 98.89, "rider_cost": 34.0, "on_time_pct": 66.5}, {"order_hour": 17, "orders": 10199, "aov": 569.06, "margin_per_order": 96.62, "rider_cost": 34.0, "on_time_pct": 66.1}, {"order_hour": 18, "orders": 11572, "aov": 570.13, "margin_per_order": 96.79, "rider_cost": 34.0, "on_time_pct": 66.4}, {"order_hour": 19, "orders": 13255, "aov": 574.23, "margin_per_order": 97.79, "rider_cost": 34.0, "on_time_pct": 66.6}, {"order_hour": 20, "orders": 13008, "aov": 575.69, "margin_per_order": 98.04, "rider_cost": 34.0, "on_time_pct": 65.6}, {"order_hour": 21, "orders": 11713, "aov": 577.37, "margin_per_order": 98.44, "rider_cost": 34.0, "on_time_pct": 65.8}, {"order_hour": 22, "orders": 8833, "aov": 573.43, "margin_per_order": 89.63, "rider_cost": 42.0, "on_time_pct": 67.5}, {"order_hour": 23, "orders": 5823, "aov": 578.59, "margin_per_order": 90.62, "rider_cost": 42.0, "on_time_pct": 67.0}], "repeat": [{"city": "Bengaluru", "night_customers": 3089, "night_repeat_rate_pct": 85.95}, {"city": "Gurugram", "night_customers": 1583, "night_repeat_rate_pct": 85.85}, {"city": "Hyderabad", "night_customers": 1560, "night_repeat_rate_pct": 84.68}, {"city": "Mumbai", "night_customers": 2736, "night_repeat_rate_pct": 85.96}], "kpis_since": {"orders": 173726, "gmv": 97003805.0, "aov": 558.37, "night_share_pct": 16.89, "on_time_pct": 68.9, "margin_total": 13398800.0, "margin_per_order": 77.13, "refund_rate_pct": -1.94}, "kpis_16wk": {"orders": 316981, "gmv": 179631206.0, "aov": 566.69, "night_share_pct": 9.26, "on_time_pct": 67.82, "margin_total": 27362904.0, "margin_per_order": 86.32, "refund_rate_pct": -1.88}, "exp_weekly": [{"week_no": 9, "free_delivery": 0.1084, "control": 0.07937, "lift_pct": 36.57}, {"week_no": 10, "free_delivery": 0.10034, "control": 0.07889, "lift_pct": 27.19}, {"week_no": 11, "free_delivery": 0.09536, "control": 0.08511, "lift_pct": 12.05}, {"week_no": 12, "free_delivery": 0.09044, "control": 0.07904, "lift_pct": 14.42}, {"week_no": 13, "free_delivery": 0.0883, "control": 0.08014, "lift_pct": 10.19}, {"week_no": 14, "free_delivery": 0.09167, "control": 0.08148, "lift_pct": 12.51}, {"week_no": 15, "free_delivery": 0.08797, "control": 0.08186, "lift_pct": 7.47}, {"week_no": 16, "free_delivery": 0.08423, "control": 0.08425, "lift_pct": -0.03}], "exp_conv": [{"week_no": 9, "free_delivery": 8.574, "control": 6.612}, {"week_no": 10, "free_delivery": 8.143, "control": 6.746}, {"week_no": 11, "free_delivery": 7.669, "control": 7.085}, {"week_no": 12, "free_delivery": 7.484, "control": 6.746}, {"week_no": 13, "free_delivery": 7.313, "control": 6.784}, {"week_no": 14, "free_delivery": 7.541, "control": 6.889}, {"week_no": 15, "free_delivery": 7.19, "control": 6.77}, {"week_no": 16, "free_delivery": 6.925, "control": 7.167}], "exp_summary": {"free_per_user": 0.7467, "ctrl_per_user": 0.6501, "lift_pct": 14.9, "z": 6.39, "p": 1.64e-10, "ci_lift": [10.2, 19.9], "ci_diff": [0.0674, 0.126], "free_users": 21098, "ctrl_users": 20902, "free_night_orders": 15754, "ctrl_night_orders": 13589}, "exp_other": {"conversion": {"free_pct": 21.53, "ctrl_pct": 21.18, "z": 0.88, "p": 0.377, "any_free_pct": 89.5, "any_ctrl_pct": 89.46}, "frequency": {"free": 3.469, "ctrl": 3.07, "p": 2.17e-29}, "aov": {"night_free": 473.9, "night_ctrl": 474.3, "p": 0.884, "day_free": 576.9, "day_ctrl": 573.5}, "margin_per_user": {"free": -24.6, "ctrl": -5.4, "diff": -19.2, "ci": [-20.5, -17.9]}, "fee_giveaway": 393850.0, "incremental_orders": 2038, "lift_trend_slope_pp_per_week": -4.52, "lift_trend_p": 0.002}, "randomization": {"smds": {"pre_orders": -0.002, "pre_night_attempts": 0, "pre_aov": 0.014, "pre_gmv": -0.006}, "chi2_city": 2.41, "chi2_p": 0.492, "city_mix": {"Bengaluru": {"control": 0.3406, "free_delivery": 0.3439}, "Gurugram": {"control": 0.1817, "free_delivery": 0.1767}, "Hyderabad": {"control": 0.1785, "free_delivery": 0.1767}, "Mumbai": {"control": 0.2992, "free_delivery": 0.3027}}, "signup_age": {"control": 256.6, "free_delivery": 253.6}, "pre_means": {"users": {"control": 20902, "free_delivery": 21098}, "pre_orders": {"control": 3.414, "free_delivery": 3.408}, "pre_night_attempts": {"control": 0.0, "free_delivery": 0.0}, "pre_aov": {"control": 496.155, "free_delivery": 499.784}, "share_with_pre_orders": {"control": 0.858, "free_delivery": 0.868}, "post_orders": {"control": 4.071, "free_delivery": 4.201}}}, "forecast": [{"date": "2026-11-23", "predicted_night_orders": "486", "lo80": "458", "hi80": "514"}, {"date": "2026-11-24", "predicted_night_orders": "508", "lo80": "480", "hi80": "535"}, {"date": "2026-11-25", "predicted_night_orders": "503", "lo80": "475", "hi80": "531"}, {"date": "2026-11-26", "predicted_night_orders": "481", "lo80": "453", "hi80": "509"}, {"date": "2026-11-27", "predicted_night_orders": "505", "lo80": "477", "hi80": "532"}, {"date": "2026-11-28", "predicted_night_orders": "499", "lo80": "471", "hi80": "527"}, {"date": "2026-11-29", "predicted_night_orders": "496", "lo80": "468", "hi80": "524"}, {"date": "2026-11-30", "predicted_night_orders": "481", "lo80": "453", "hi80": "508"}, {"date": "2026-12-01", "predicted_night_orders": "502", "lo80": "475", "hi80": "530"}, {"date": "2026-12-02", "predicted_night_orders": "498", "lo80": "470", "hi80": "526"}, {"date": "2026-12-03", "predicted_night_orders": "476", "lo80": "448", "hi80": "503"}, {"date": "2026-12-04", "predicted_night_orders": "499", "lo80": "472", "hi80": "527"}, {"date": "2026-12-05", "predicted_night_orders": "494", "lo80": "466", "hi80": "521"}, {"date": "2026-12-06", "predicted_night_orders": "491", "lo80": "463", "hi80": "518"}, {"date": "2026-12-07", "predicted_night_orders": "475", "lo80": "448", "hi80": "503"}, {"date": "2026-12-08", "predicted_night_orders": "497", "lo80": "469", "hi80": "525"}, {"date": "2026-12-09", "predicted_night_orders": "492", "lo80": "465", "hi80": "520"}, {"date": "2026-12-10", "predicted_night_orders": "470", "lo80": "442", "hi80": "498"}, {"date": "2026-12-11", "predicted_night_orders": "494", "lo80": "466", "hi80": "522"}, {"date": "2026-12-12", "predicted_night_orders": "488", "lo80": "460", "hi80": "516"}, {"date": "2026-12-13", "predicted_night_orders": "485", "lo80": "458", "hi80": "513"}, {"date": "2026-12-14", "predicted_night_orders": "470", "lo80": "442", "hi80": "498"}, {"date": "2026-12-15", "predicted_night_orders": "491", "lo80": "464", "hi80": "519"}, {"date": "2026-12-16", "predicted_night_orders": "487", "lo80": "459", "hi80": "515"}, {"date": "2026-12-17", "predicted_night_orders": "465", "lo80": "437", "hi80": "492"}, {"date": "2026-12-18", "predicted_night_orders": "489", "lo80": "461", "hi80": "516"}, {"date": "2026-12-19", "predicted_night_orders": "483", "lo80": "455", "hi80": "510"}, {"date": "2026-12-20", "predicted_night_orders": "480", "lo80": "452", "hi80": "508"}], "scenarios": [{"scenario": "No free-delivery waiver (all night orders pay Rs 25)", "night_contribution_margin_inr": -237663.0, "margin_per_night_order": -8.1}, {"scenario": "Night AOV +10% (goods margin 22% scales)", "night_contribution_margin_inr": -324830.0, "margin_per_night_order": -11.07}, {"scenario": "Night rider cost Rs 45/order instead of Rs 58", "night_contribution_margin_inr": -250054.0, "margin_per_night_order": -8.52}, {"scenario": "Night volume +50% (store cost unchanged)", "night_contribution_margin_inr": 83130.0, "margin_per_night_order": 2.83}, {"scenario": "Night margin after refunds (actual ops)", "night_contribution_margin_inr": -1010512.0, "margin_per_night_order": -34.44}], "band_city": [{"band": "Day", "city": "Bengaluru", "orders": 48679, "net_rev": 6756590.0, "refunds_amt": 511352.0, "rider": 1694742.0, "packaging": 340753.0, "store_cost": 0.0, "margin_total": 4721095.0, "margin_per_order": 96.98, "margin_per_order_refund_adj": 86.48}, {"band": "Day", "city": "Gurugram", "orders": 25770, "net_rev": 3593260.0, "refunds_amt": 266831.0, "rider": 897068.0, "packaging": 180390.0, "store_cost": 0.0, "margin_total": 2515802.0, "margin_per_order": 97.63, "margin_per_order_refund_adj": 87.27}, {"band": "Day", "city": "Hyderabad", "orders": 25581, "net_rev": 3554118.0, "refunds_amt": 258966.0, "rider": 890202.0, "packaging": 179067.0, "store_cost": 0.0, "margin_total": 2484849.0, "margin_per_order": 97.14, "margin_per_order_refund_adj": 87.01}, {"band": "Day", "city": "Mumbai", "orders": 44353, "net_rev": 6163296.0, "refunds_amt": 466634.0, "rider": 1544258.0, "packaging": 310471.0, "store_cost": 0.0, "margin_total": 4308567.0, "margin_per_order": 97.14, "margin_per_order_refund_adj": 86.62}, {"band": "Night", "city": "Bengaluru", "orders": 10070, "net_rev": 1151934.0, "refunds_amt": 133805.0, "rider": 584060.0, "packaging": 70490.0, "store_cost": 515200.0, "margin_total": -17816.0, "margin_per_order": -1.77, "margin_per_order_refund_adj": -15.06}, {"band": "Night", "city": "Gurugram", "orders": 5239, "net_rev": 590355.0, "refunds_amt": 67463.0, "rider": 303862.0, "packaging": 36673.0, "store_cost": 515200.0, "margin_total": -265380.0, "margin_per_order": -50.65, "margin_per_order_refund_adj": -63.53}, {"band": "Night", "city": "Hyderabad", "orders": 5061, "net_rev": 580269.0, "refunds_amt": 58201.0, "rider": 293538.0, "packaging": 35427.0, "store_cost": 515200.0, "margin_total": -263896.0, "margin_per_order": -52.14, "margin_per_order_refund_adj": -63.64}, {"band": "Night", "city": "Mumbai", "orders": 8973, "net_rev": 1014023.0, "refunds_amt": 119529.0, "rider": 520434.0, "packaging": 62811.0, "store_cost": 515200.0, "margin_total": -84422.0, "margin_per_order": -9.41, "margin_per_order_refund_adj": -22.73}], "cohort": [{"cohort": "others", "users": 33032, "pre_launch_day_orders_per_user": 3.399, "post_launch_day_orders_per_user": 3.437, "post_all_orders_per_user": 3.437, "post_gmv_per_user": 1978.0}, {"cohort": "night_users", "users": 8968, "pre_launch_day_orders_per_user": 3.454, "post_launch_day_orders_per_user": 3.439, "post_all_orders_per_user": 6.711, "post_gmv_per_user": 3531.0}], "prelaunch": {"night_rows": 1461, "delivered": 0.0, "cancelled": 0.0}, "unit_econ": {"night_orders": 29343, "night_net_rev_per_order": 113.71, "night_var_cost_per_order": 65.0, "night_contribution_before_store_per_order": 48.71, "total_night_store_cost": 2060800.0, "store_nights": 56, "breakeven_night_orders_over_8wk": 42308, "actual_night_orders_over_8wk": 29343, "store_cost_per_night_order": 70.23}};
+const fmt = (n, d=0) => (n===null||n===undefined||isNaN(n)) ? '-' : n.toLocaleString('en-IN', {maximumFractionDigits:d, minimumFractionDigits:d});
+const money = n => '\u20B9' + fmt(n);
+const cityColors = {'Bengaluru':'#2d7ab3','Mumbai':'#4da8da','Gurugram':'#7fb3d5','Hyderabad':'#a9c6dd'};
+const bandColor = {'Night':'#b3446c','Shoulder':'#e0a13c','Day':'#2d7ab3'};
+
+// ---------- filters ----------
+const fState = {city:'ALL', band:'ALL', week:'LAUNCH', group:'ALL'};
+const weeks = [...new Set(DATA.cube.map(r=>r.w))].sort((a,b)=>a-b);
+const selCity = document.getElementById('fCity');
+['Bengaluru','Mumbai','Gurugram','Hyderabad'].forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;selCity.appendChild(o);});
+const selWeek = document.getElementById('fWeek');
+weeks.forEach(w=>{const o=document.createElement('option');o.value=w;o.textContent='Week '+w+(w===9?' (launch)':'')+(w===17?' (stub)':'');selWeek.appendChild(o);});
+selWeek.addEventListener('change',()=>{fState.week=selWeek.value;render();});
+document.getElementById('fCity').addEventListener('change',e=>{fState.city=e.target.value;render();});
+document.getElementById('fBand').addEventListener('change',e=>{fState.band=e.target.value==='ALL'?'ALL':e.target.value.split(' ')[0];render();});
+document.getElementById('fGroup').addEventListener('change',e=>{fState.group=e.target.value;render();});
+
+function filtered(){
+  return DATA.cube.filter(r=>{
+    if(fState.city!=='ALL' && r.c!==fState.city) return false;
+    if(fState.band!=='ALL' && r.b!==fState.band) return false;
+    if(fState.week==='LAUNCH' && r.w<9) return false;
+    if(fState.week!=='ALL' && fState.week!=='LAUNCH' && r.w!==+fState.week) return false;
+    if(fState.group!=='ALL' && r.g!==fState.group) return false;
+    return true;
+  });
+}
+
+// ---------- KPIs ----------
+function renderKpis(){
+  const rows = filtered();
+  const orders = rows.reduce((s,r)=>s+r.orders,0);
+  const gmv = rows.reduce((s,r)=>s+r.gmv,0);
+  const ref = rows.reduce((s,r)=>s+r.ref,0);
+  const margin = rows.reduce((s,r)=>s+r.margin,0);
+  const ontime = rows.reduce((s,r)=>s+r.ontime,0);
+  const night = rows.filter(r=>r.b==='Night').reduce((s,r)=>s+r.orders,0);
+  const refundAmt = Math.abs(ref);
+  const mpo = orders ? margin/orders : 0;
+  const kpis = [
+    {v:fmt(orders), l:'Delivered orders'},
+    {v:money(gmv), l:'Gross GMV'},
+    {v:orders?money(gmv/orders):'-', l:'AOV'},
+    {v:orders?((mpo<0?'\u2212':'+')+'\u20B9'+fmt(Math.abs(mpo))):'-', l:'Margin / order', tone:mpo<0?'bad':'good'},
+    {v:orders?(100*night/orders).toFixed(2)+'%':'-', l:'Night share'},
+    {v:orders?(100*ontime/orders).toFixed(2)+'%':'-', l:'On-time', tone:(orders && ontime/orders>=0.75)?'good':''},
+    {v:gmv?(100*refundAmt/gmv).toFixed(2)+'%':'-', l:'Refund rate'},
+  ];
+  const scope = fState.week==='ALL'?'all 16 weeks':(fState.week==='LAUNCH'?'since launch (W9+)':'week '+fState.week);
+  document.getElementById('scopeLabel').textContent = '- '+scope+(fState.city!=='ALL'?', '+fState.city:'')+(fState.band!=='ALL'?', '+fState.band:'')+(fState.group!=='ALL'?', '+fState.group:'');
+  document.getElementById('kpis').innerHTML = kpis.map(k=>
+    `<div class="kpi ${k.tone||''}"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('');
+}
+
+// ---------- drill-down ----------
+function renderDrill(){
+  const rows = filtered();
+  const agg = {};
+  rows.forEach(r=>{
+    const k = r.c+'|'+r.b;
+    agg[k] = agg[k] || {c:r.c,b:r.b,orders:0,gmv:0,ref:0,ontime:0,margin:0,netrev:0};
+    const a = agg[k];
+    a.orders+=r.orders; a.gmv+=r.gmv; a.ref+=r.ref; a.ontime+=r.ontime; a.margin+=r.margin; a.netrev+=r.netrev;
+  });
+  const order = {Night:0, Shoulder:1, Day:2};
+  const list = Object.values(agg).sort((x,y)=> x.c<y.c?-1 : x.c>y.c?1 : order[x.b]-order[y.b]);
+  document.querySelector('#drill tbody').innerHTML = list.map(a=>{
+    const refundAmt = Math.abs(a.ref);
+    const netGmv = a.gmv - refundAmt;
+    const mpo = a.orders ? a.margin/a.orders : 0;
+    const tone = mpo<0 ? 'neg' : 'pos';
+    return `<tr><td>${a.c}</td><td>${a.b}</td><td class="num">${fmt(a.orders)}</td>
+    <td class="num">${fmt(a.gmv)}</td><td class="num">${a.orders?fmt(a.gmv/a.orders):'-'}</td>
+    <td class="num">${fmt(netGmv)}</td><td class="num">${fmt(refundAmt)}</td>
+    <td class="num">${a.orders?(100*a.ontime/a.orders).toFixed(1)+'%':'-'}</td>
+    <td class="num ${tone}">${fmt(a.margin)}</td><td class="num ${tone}">${a.orders?fmt(mpo):'-'}</td></tr>`;
+  }).join('') || '<tr><td colspan="10">No rows for this filter combination</td></tr>';
+}
+
+// ---------- svg helpers ----------
+function svgWrap(w, h, inner){
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img">${inner}</svg>`;
+}
+function axisY(vals, x0, y0, h, fmtFn){
+  const max = Math.max(...vals, 1e-9), min = Math.min(...vals, 0);
+  let out = '';
+  for(let i=0;i<=3;i++){
+    const v = min + (max-min)*i/3;
+    const y = y0 + h - h*(v-min)/(max-min||1);
+    out += `<text x="${x0-6}" y="${y+3}" font-size="10" fill="#5a7a96" text-anchor="end">${fmtFn?fmtFn(v):fmt(v)}</text>`;
+    out += `<line x1="${x0}" y1="${y}" x2="${x0}+0" y2="${y}" stroke="#e5e7eb" stroke-width="0.5"/>`;
+  }
+  return out;
+}
+function lineChart(labels, series, opts){
+  // series: [{name, color, values, dashed?}]
+  const w=460, h=230, padL=52, padB=34, padT=14;
+  const all = series.flatMap(s=>s.values).concat(opts.zeroLine?[0]:[]);
+  const max = Math.max(...all), min = Math.min(...all, 0);
+  const ih = h-padT-padB, iw = w-padL-12;
+  const x = i => padL + (labels.length>1 ? iw*i/(labels.length-1) : iw/2);
+  const y = v => padT + ih - ih*(v-min)/((max-min)||1);
+  let g = '';
+  for(let i=0;i<=3;i++){
+    const v = min+(max-min)*i/3;
+    g += `<line x1="${padL}" y1="${y(v)}" x2="${w-12}" y2="${y(v)}" stroke="#e5e7eb" stroke-width="0.6"/>`;
+    g += `<text x="${padL-6}" y="${y(v)+3}" font-size="10" fill="#5a7a96" text-anchor="end">${opts.yFmt?opts.yFmt(v):fmt(v)}</text>`;
+  }
+  const tickN = Math.min(labels.length, 9);
+  labels.forEach((lb,i)=>{
+    if(labels.length>tickN && i%Math.ceil(labels.length/tickN)!==0 && i!==labels.length-1) return;
+    g += `<text x="${x(i)}" y="${h-10}" font-size="10" fill="#5a7a96" text-anchor="middle">${lb}</text>`;
+  });
+  series.forEach(s=>{
+    const pts = s.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.4" ${s.dashed?'stroke-dasharray="5,4"':''} stroke-linejoin="round"/>`;
+    if(opts.dots!==false && labels.length<=30){
+      s.values.forEach((v,i)=>{g+=`<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="1.6"/>`;});
+    }
+  });
+  let lx = padL, ly = h+2;
+  return svgWrap(w, h+16, g);
+}
+
+// weekly stacked bars
+function renderWeekly(){
+  const wk = DATA.weekly;
+  const labels = wk.map(r=>'W'+r.week_no);
+  const w=460,h=230,padL=52,padB=34,padT=14;
+  const ih=h-padT-padB, iw=w-padL-12;
+  const bw = iw/wk.length*0.62;
+  const maxV = Math.max(...wk.map(r=>r.orders));
+  let g='';
+  for(let i=0;i<=3;i++){const v=maxV*i/3; const y=padT+ih-ih*v/maxV;
+    g+=`<line x1="${padL}" y1="${y}" x2="${w-12}" y2="${y}" stroke="#e5e7eb" stroke-width="0.6"/>
+    <text x="${padL-6}" y="${y+3}" font-size="10" fill="#5a7a96" text-anchor="end">${fmt(v)}</text>`;}
+  wk.forEach((r,i)=>{
+    const x = padL + iw*(i+0.5)/wk.length - bw/2;
+    const hn = ih*r.night_orders/r.orders, hd = ih*(r.orders-r.night_orders)/r.orders;
+    const yd = padT+ih-hd, yn = padT+ih-hd-hn;
+    if(r.orders>0){
+      g+=`<rect x="${x}" y="${yd}" width="${bw}" height="${Math.max(0,hd)}" fill="#2d7ab3" opacity="0.85" rx="2"><title>W${r.week_no} day: ${fmt(r.orders-r.night_orders)}</title></rect>`;
+      if(r.night_orders>0) g+=`<rect x="${x}" y="${yn}" width="${bw}" height="${Math.max(0,hn)}" fill="#b3446c" opacity="0.9" rx="2"><title>W${r.week_no} night: ${fmt(r.night_orders)}</title></rect>`;
+    }
+    if(i%2===0||i===wk.length-1) g+=`<text x="${x+bw/2}" y="${h-10}" font-size="10" fill="#5a7a96" text-anchor="middle">${labels[i]}</text>`;
+  });
+  g+=`<rect x="${w-160}" y="${padT-10}" width="10" height="10" fill="#b3446c" opacity="0.9"/><text x="${w-146}" y="${padT-1}" font-size="10" fill="#142840">night</text>
+      <rect x="${w-104}" y="${padT-10}" width="10" height="10" fill="#2d7ab3" opacity="0.85"/><text x="${w-90}" y="${padT-1}" font-size="10" fill="#142840">day</text>`;
+  document.getElementById('chWeekly').innerHTML = svgWrap(w,h,g);
+}
+
+// hourly: bars + margin line
+function renderHourly(){
+  const hr = DATA.hourly;
+  const w=460,h=230,padL=52,padB=30,padT=14;
+  const ih=h-padT-padB, iw=w-padL-12;
+  const bw=iw/24*0.7;
+  const maxO=Math.max(...hr.map(r=>r.orders));
+  let g='';
+  for(let i=0;i<=3;i++){const v=maxO*i/3;const y=padT+ih-ih*v/maxO;
+    g+=`<line x1="${padL}" y1="${y}" x2="${w-12}" y2="${y}" stroke="#e5e7eb" stroke-width="0.6"/>
+    <text x="${padL-6}" y="${y+3}" font-size="10" fill="#5a7a96" text-anchor="end">${fmt(v)}</text>`;}
+  hr.forEach(r=>{
+    const x=padL+iw*(r.order_hour+0.5)/24-bw/2;
+    const bh=ih*r.orders/maxO;
+    g+=`<rect x="${x}" y="${padT+ih-bh}" width="${bw}" height="${Math.max(0,bh)}" fill="${r.order_hour<4?'#b3446c':(r.order_hour<6?'#e0a13c':'#2d7ab3')}" opacity="0.8" rx="1.5"><title>${r.order_hour}:00 - ${fmt(r.orders)} orders, margin Rs ${r.margin_per_order}</title></rect>`;
+  });
+  // margin line (right scale -80..140)
+  const mMax=140,mMin=-80;
+  const my=v=>padT+ih-ih*(v-mMin)/(mMax-mMin);
+  const pts=hr.map(r=>`${padL+iw*(r.order_hour+0.5)/24},${my(r.margin_per_order)}`).join(' ');
+  g+=`<polyline points="${pts}" fill="none" stroke="#142840" stroke-width="2" stroke-dasharray="1,0"/>`;
+  hr.forEach(r=>{g+=`<circle cx="${padL+iw*(r.order_hour+0.5)/24}" cy="${my(r.margin_per_order)}" r="2.2" fill="#fff" stroke="#142840" stroke-width="1.4"/>`;});
+  g+=`<line x1="${padL}" y1="${my(0)}" x2="${w-12}" y2="${my(0)}" stroke="#b3446c" stroke-width="0.8" stroke-dasharray="4,3"/>`;
+  [0,4,8,12,16,20,23].forEach(hh=>{const x=padL+iw*(hh+0.5)/24;g+=`<text x="${x}" y="${h-8}" font-size="10" fill="#5a7a96" text-anchor="middle">${hh}</text>`;});
+  g+=`<text x="${w-12}" y="${padT+10}" font-size="9.5" fill="#142840" text-anchor="end">dashed line = margin Rs/order</text>`;
+  document.getElementById('chHourly').innerHTML = svgWrap(w,h,g);
+}
+
+// city x band grouped bars
+function renderCityBand(){
+  const bands=['Night','Shoulder','Day'];
+  const cities=['Bengaluru','Mumbai','Gurugram','Hyderabad'];
+  const w=460,h=230,padL=52,padB=34,padT=14;
+  const ih=h-padT-padB, iw=w-padL-12;
+  const all=DATA.band_city;
+  const get=(c,b)=>{const r=all.find(x=>x.city===c&&x.band===b);return r?r.margin_per_order:0;};
+  const max=Math.max(0,...all.map(r=>r.margin_per_order)), min=Math.min(0,...all.map(r=>r.margin_per_order));
+  const y=v=>padT+ih-ih*(v-min)/((max-min)||1);
+  let g='';
+  [min,0,max/2,max].forEach(v=>{if(v>=min&&v<=max){g+=`<line x1="${padL}" y1="${y(v)}" x2="${w-12}" y2="${y(v)}" stroke="#e5e7eb" stroke-width="0.6"/><text x="${padL-6}" y="${y(v)+3}" font-size="10" fill="#5a7a96" text-anchor="end">${fmt(v)}</text>`;}});
+  const bw=iw/cities.length;
+  cities.forEach((c,ci)=>{
+    const x0=padL+bw*ci;
+    bands.forEach((b,bi)=>{
+      const v=get(c,b);
+      const hgt=ih*(v-min)/(max-min);
+      const bar=bw*0.72/bands.length;
+      const x=x0+(bw-bar*bands.length)/2+bi*bar;
+      g+=`<rect x="${x}" y="${y(Math.max(v,0))}" width="${bar*0.86}" height="${Math.max(1,Math.abs(hgt))}" fill="${b==='Night'?'#b3446c':(b==='Shoulder'?'#e0a13c':'#2d7ab3')}" opacity="0.88" rx="2"><title>${c} ${b}: Rs ${v}/order</title></rect>`;
+    });
+    g+=`<text x="${x0+bw/2}" y="${h-10}" font-size="10" fill="#5a7a96" text-anchor="middle">${c}</text>`;
+  });
+  g+=`<text x="${w-190}" y="${padT-2}" font-size="10" fill="#b3446c">night</text><text x="${w-148}" y="${padT-2}" font-size="10" fill="#e0a13c">shoulder</text><text x="${w-72}" y="${padT-2}" font-size="10" fill="#2d7ab3">day</text>`;
+  document.getElementById('chCityBand').innerHTML = svgWrap(w,h,g);
+}
+
+// experiment weekly per-user
+function renderExp(){
+  const wk=DATA.exp_weekly.filter(r=>r.week_no<=16);
+  const labels=wk.map(r=>'W'+r.week_no);
+  const free=wk.map(r=>+r.free_delivery), ctrl=wk.map(r=>+r.control);
+  const lift=wk.map(r=>+r.lift_pct);
+  document.getElementById('chExp').innerHTML =
+    lineChart(labels, [
+      {name:'free', color:'#2d7ab3', values:free},
+      {name:'control', color:'#7a9bb8', values:ctrl, dashed:true},
+    ], {yFmt:v=>v.toFixed(2)}) +
+    `<div style="margin-top:6px;font-size:.75rem;color:#5a7a96">Weekly lift vs control: ${lift.map((l,i)=>'W'+wk[i].week_no+' +'+l.toFixed(0)+'%').join(' \u00b7 ')}</div>`;
+}
+
+// forecast
+function renderForecast(){
+  const f=DATA.forecast.map(r=>({d:r.date,p:+r.predicted_night_orders,lo:+r.lo80,hi:+r.hi80}));
+  const hist=DATA.cube.filter(r=>r.b==='Night'&&r.w>=9).reduce((m,r)=>{
+    return m;},[]);
+  const labels=f.map(r=>r.d.slice(5).replace('-','/'));
+  const lo=f.map(r=>r.lo), hi=f.map(r=>r.hi), p=f.map(r=>r.p);
+  const w=460,h=230,padL=52,padB=34,padT=14;
+  const ih=h-padT-padB, iw=w-padL-12;
+  const max=Math.max(...hi), min=Math.min(...lo,0);
+  const x=i=>padL+iw*i/(f.length-1), y=v=>padT+ih-ih*(v-min)/(max-min||1);
+  let g='';
+  for(let i=0;i<=3;i++){const v=min+(max-min)*i/3;
+    g+=`<line x1="${padL}" y1="${y(v)}" x2="${w-12}" y2="${y(v)}" stroke="#e5e7eb" stroke-width="0.6"/><text x="${padL-6}" y="${y(v)+3}" font-size="10" fill="#5a7a96" text-anchor="end">${fmt(v)}</text>`;}
+  const band=f.map((r,i)=>`${x(i)},${y(r.hi)}`).join(' ')+' '+f.map((r,i)=>`${x(f.length-1-i)},${y(f[f.length-1-i].lo)}`).join(' ');
+  g+=`<polygon points="${band}" fill="#7a9bb8" opacity="0.22"/>`;
+  g+=`<polyline points="${f.map((r,i)=>x(i)+','+y(r.p)).join(' ')}" fill="none" stroke="#b3446c" stroke-width="2.4"/>`;
+  labels.forEach((lb,i)=>{if(i%5===0||i===labels.length-1)g+=`<text x="${x(i)}" y="${h-10}" font-size="10" fill="#5a7a96" text-anchor="middle">${lb}</text>`;});
+  g+=`<text x="${padL+4}" y="${padT+10}" font-size="10" fill="#b3446c">forecast with 80% band</text>`;
+  document.getElementById('chForecast').innerHTML = svgWrap(w,h,g);
+}
+
+// repeat by city (horizontal bars)
+function renderRepeat(){
+  const r=DATA.repeat;
+  const w=460,h=180,padL=80,padT=10;
+  const bw=(h-padT*2-10)/r.length;
+  let g='';
+  r.forEach((row,i)=>{
+    const y=padT+10+i*bw;
+    const val=+row.night_repeat_rate_pct;
+    const frac=(val-80)/12; // scale 80-92%
+    g+=`<text x="${padL-8}" y="${y+bw*0.4}" font-size="10.5" fill="#142840" text-anchor="end">${row.city}</text>
+    <rect x="${padL}" y="${y}" width="${frac*(w-padL-70)}" height="${bw*0.55}" fill="#2d7ab3" opacity="0.85" rx="3"/>
+    <text x="${padL+frac*(w-padL-70)+6}" y="${y+bw*0.4}" font-size="10.5" fill="#142840">${val}%</text>`;
+  });
+  document.getElementById('chRepeat').innerHTML =
+    svgWrap(w,h,g) + `<div style="margin-top:6px;font-size:.75rem;color:#5a7a96">Night users post-launch day orders/user: 3.439 vs 3.437 for never-night users (day habit unchanged) &mdash; night demand is incremental. Overall night repeat: 85.7%.</div>`;
+}
+
+// experiment cards
+function renderExpCards(){
+  const q=DATA.exp_summary;
+  const cards=[
+    {v:'+'+q.lift_pct+'%', l:'Night orders/user lift (0.6501 \u2192 0.7467)'},
+    {v:q.ci_lift[0]+'% to '+q.ci_lift[1]+'%', l:'95% CI of lift (bootstrap)'},
+    {v:'p = '+q.p, l:'z-test on rate difference'},
+    {v:'21.5% vs 21.2%', l:'Conversion to 1st night order (n.s.)'},
+  ];
+  document.getElementById('expCards').innerHTML = cards.map(c=>
+    `<div class="mini"><div class="v">${c.v}</div><div class="l">${c.l}</div></div>`).join('');
+}
+
+// ---------- ask the data ----------
+const QA=[
+  {k:['night','contribution','margin','order','cm'], a:'Night CM per order since launch: -Rs 21.52 (day +Rs 97.17). Build-up: net revenue Rs 113.71 - rider Rs 58.00 - packaging Rs 7.00 - store cost Rs 70.23. After refunds: -Rs 34.44.'},
+  {k:['day','margin'], a:'Day CM per order since launch: +Rs 97.17 (after refunds +Rs 86.62). Day orders carry no night store cost.'},
+  {k:['hyderabad','worst','negative','city'], a:'Hyderabad has the most negative night CM: -Rs 52.14 per night order (Gurugram -Rs 50.65, Mumbai -Rs 9.41, Bengaluru -Rs 1.77). Same city store cost (Rs 515,200) over fewer night orders.'},
+  {k:['delivered','total','cleaned','orders','16'], a:'316,981 delivered orders after cleaning (all 16 weeks). Raw rows 340,249; removed 3,702 duplicates, 900 test orders; split 10,005 refund rows; excluded 8,661 cancellations.'},
+  {k:['duplicate'], a:'3,702 duplicate order rows removed - 3,702 order_ids appeared exactly twice (exact copies + app/legacy_pos double-logs).'},
+  {k:['utc','timestamp','timezone','ist'], a:'102,224 raw rows are stamped in UTC (source_system=legacy_pos, trailing Z). We convert +5h30m to IST before night/day banding.'},
+  {k:['night share','share','percent'], a:'Night share since launch: 16.89% (29,343 of 173,726 delivered orders).'},
+  {k:['aov','average order value','value'], a:'AOV since launch: night Rs 475.08 vs day Rs 575.30 (gross GMV averages).'},
+  {k:['on time','ontime','delivery minutes','promise'], a:'On-time % since launch: night 80.31% (15-min promise), day 66.58% (10-min promise).'},
+  {k:['refund'], a:'Refund rate since launch: night 2.72% (Rs 378,998 of Rs 13.94M GMV), day 1.81% (Rs 1.50M of Rs 83.06M). Only 66 of 10,005 refunds are full-amount.'},
+  {k:['repeat'], a:'Night repeat rate since launch: 85.72% - 7,687 of 8,968 customers with a night order placed 2+. Average 3.27 night orders per night customer.'},
+  {k:['net gmv','gmv','city'], a:'Net GMV since launch: Bengaluru Rs 32.12M > Mumbai Rs 29.16M > Gurugram Rs 17.02M > Hyderabad Rs 16.82M (gross minus refunds).'},
+  {k:['experiment','free','control','lift','waiver'], a:'Night orders per assigned user: free_delivery 0.7467 vs control 0.6501 = +14.9% lift (95% CI 10.2-19.9%, z=6.39, p<0.001). The lift decayed from +36.6% to -0.03% over 8 weeks.'},
+  {k:['novelty','decay','habit'], a:'Novelty check: weekly lift fell +36.6% (W9) to -0.03% (W16), trend -4.5pp/week (p=0.002). Conversion did not move - the effect was frequency among existing night buyers.'},
+  {k:['conversion'], a:'Conversion to first night order: 21.53% (free) vs 21.18% (control), z=0.88, p=0.377 - not significant.'},
+  {k:['frequency','active'], a:'Frequency among night-active users: 3.469 (free) vs 3.070 (control), Welch p=2.2e-29 - the lift lives here.'},
+  {k:['break even','breakeven','break-even'], a:'Break-even needs 42,308 night orders over the 8 weeks vs 29,343 actual (+44%). Volume +50% with fixed store cost flips night margin to +Rs 2.83/order.'},
+  {k:['forecast','next','4 week','demand'], a:'Next 4 weeks forecast: 13,685 night orders (~489/day), vs 14,813 in the trailing 4 weeks. Weekday-adjusted trend model, 80% interval ~ +/-28/day.'},
+  {k:['store','2300','fixed cost','night store'], a:'Night store cost: Rs 2,300 per night-enabled store per night; 16 stores x 56 nights = Rs 2,060,800 since launch, = Rs 70.23 per night order.'},
+  {k:['rider'], a:'Rider cost per order by hour: Rs 58 for 00:00-03:59, Rs 42 for shoulders (04-05, 22-23), Rs 34 for the rest of the day.'},
+  {k:['cannibal','day too','day orders','incremental'], a:'Night users did NOT cut day ordering: 3.439 day orders/user post-launch vs 3.437 for never-night users (pre-launch 3.454 vs 3.399). Night demand is incremental.'},
+  {k:['pre-launch','before launch','organic'], a:'Pre-launch 00:00-04:00 rows are 100% refund artefacts (1,461 rows) - refunds are stamped original+6h. There was no organic night demand before launch.'},
+  {k:['scenario','fix','recommend','decision'], a:'Decision: keep nights in Bengaluru & Mumbai, pause Hyderabad & Gurugram, end the fee waiver, re-test in 6 weeks. Scenarios: no waiver -Rs 8.10/order; rider Rs 45 -Rs 8.52; volume +50% +Rs 2.83.'},
+  {k:['test','qa'], a:'900 test orders removed (917 raw rows; single QA customer, T-prefixed ids, not in customers.csv or the experiment).'},
+  {k:['promo','discount','night15'], a:'NIGHT15 promo appears only on night orders (5,624 uses), SAVE15 only on day orders (53,726). Discounts are 15% capped at Rs 75.'},
+];
+function answer(q){
+  const s=q.toLowerCase();
+  let best=null, score=0;
+  QA.forEach(item=>{
+    const sc=item.k.filter(k=>s.includes(k)).length;
+    if(sc>score){score=sc;best=item;}
+  });
+  return best?best.a:'I can answer questions about: night/day margins, the 12 answers, cleaning counts, the experiment (lift, novelty, conversion), the forecast, refunds, on-time %, repeat rate and city rankings. Try one of the chips below.';
+}
+function pushMsg(text, who){
+  const log=document.getElementById('chatlog');
+  const d=document.createElement('div');
+  d.className='msg '+who; d.textContent=text;
+  log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+const chips=['night margin per order','night repeat rate','experiment lift','break-even volume','refund rates','UTC rows','pre-launch night demand','forecast next 4 weeks'];
+document.getElementById('chips').innerHTML=chips.map(c=>`<span class="chip">${c}</span>`).join('');
+document.getElementById('chips').addEventListener('click',e=>{
+  if(e.target.classList.contains('chip')){document.getElementById('chatin').value=e.target.textContent;ask();}
+});
+function ask(){
+  const inp=document.getElementById('chatin');
+  const q=inp.value.trim(); if(!q)return;
+  pushMsg(q,'user'); pushMsg(answer(q),'bot'); inp.value='';
+}
+document.getElementById('askbtn').addEventListener('click',ask);
+document.getElementById('chatin').addEventListener('keydown',e=>{if(e.key==='Enter')ask();});
+
+
+function renderEconomics(){
+  const nights = DATA.band_city.filter(r=>r.band==='Night').slice().sort((a,b)=>a.margin_per_order-b.margin_per_order);
+  const max = 60;
+  const el = document.getElementById('cityMeters');
+  if(!el) return;
+  el.innerHTML = nights.map(r=>{
+    const w = Math.max(4, Math.min(100, Math.abs(r.margin_per_order)/max*100));
+    return `<div class="meter-row"><div class="meter-name">${r.city}</div><div class="meter-track"><div class="meter-fill" style="width:${w}%"></div></div><div class="meter-val">\u20B9${r.margin_per_order.toFixed(2)}</div></div>`;
+  }).join('');
+}
+
+// ---------- render all ----------
+function render(){
+  renderKpis(); renderDrill();
+}
+renderWeekly(); renderHourly(); renderCityBand(); renderExp(); renderForecast(); renderRepeat(); renderExpCards(); renderEconomics();
+render();
+pushMsg('Hi! Ask about night economics, the 12 answers, cleaning, or the experiment. Tap a chip for examples.','bot');
+</script>
+</body>
+</html>
